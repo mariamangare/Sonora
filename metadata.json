@@ -1,0 +1,6 @@
+{
+  "name": "Sonora",
+  "description": "Plateforme de streaming musical complète avec lecteurs, playlists, abonnements à paiement manuel vérifié, Studio Artiste façon YouTube Studio et Console Administrateur.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1078 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile containing subscription state, unlocked limits, artist verification status, and library preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["listener", "artist", "admin"] },
+        "accountType": { "type": "string", "enum": ["listener", "artist", "producer", "composer_rights", "admin"] },
+        "artistName": { "type": "string", "maxLength": 100 },
+        "artistBio": { "type": "string", "maxLength": 800 },
+        "artistBannerUrl": { "type": "string", "maxLength": 500 },
+        "publicInfo": { "type": "string", "maxLength": 400 },
+        "artistVerified": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "activePlanId": { "type": "string", "maxLength": 128 },
+        "activePlanName": { "type": "string", "maxLength": 80 },
+        "activeFeatures": { "type": "array" },
+        "activeLimits": { "type": "object" },
+        "boostCredits": { "type": "number" },
+        "uploadsThisMonth": { "type": "number" },
+        "subscriptionStatus": { "type": "string", "enum": ["free", "pending", "active", "expired"] },
+        "subscriptionExpiresAt": { "type": "string", "maxLength": 64 },
+        "likedTrackIds": { "type": "array" },
+        "followedArtistIds": { "type": "array" },
+        "downloadedTrackIds": { "type": "array" },
+        "purchasedTrackIds": { "type": "array" },
+        "recentlyPlayedIds": { "type": "array" },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "ageGroup": { "type": "string", "maxLength": 24 },
+        "isMonetized": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "dataSaver": { "type": "boolean" },
+        "audioQualityPref": { "type": "string", "maxLength": 40 },
+        "language": { "type": "string", "maxLength": 24 },
+        "isSuspended": { "type": "boolean" },
+        "suspendedReason": { "type": "string", "maxLength": 300 },
+        "isBlocked": { "type": "boolean" },
+        "blockedReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "subscriptionStatus", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Email allowlist granting co-admin or specialized agent rights when that verified email signs in.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "label": { "type": "string", "maxLength": 100 },
+        "rolePreset": { "type": "string", "enum": ["super_admin", "finance_agent", "support_moderator"] },
+        "addedBy": { "type": "string", "maxLength": 180 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "active", "createdAt"]
+    },
+    "SponsorAd": {
+      "title": "SponsorAd",
+      "description": "Sponsor advertisement, partner promotion, or featured campaign managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sponsorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "targetUrl": { "type": "string", "maxLength": 500 },
+        "placement": { "type": "string", "enum": ["home_banner", "catalog_card", "partner_promo", "audio_spot"] },
+        "imageDataUrl": { "type": "string", "maxLength": 190000 },
+        "accentColor": { "type": "string", "maxLength": 24 },
+        "budgetLabel": { "type": "string", "maxLength": 60 },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "sponsorName", "placement", "isActive", "updatedAt"]
+    },
+    "MusicStyle": {
+      "title": "MusicStyle",
+      "description": "Platform music style/genre including upcoming styles managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 260 },
+        "accentColor": { "type": "string", "maxLength": 24 },
+        "isUpcoming": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "isUpcoming", "isActive", "updatedAt"]
+    },
+    "PromoVideo": {
+      "title": "PromoVideo",
+      "description": "Ordered promotional video or photo clip scheduled by admins with launch display and real-time view metrics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "maxLength": 60 },
+        "mediaType": { "type": "string", "enum": ["video", "image"] },
+        "imageDataUrl": { "type": "string", "maxLength": 190000 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "videoLocalKey": { "type": "string", "maxLength": 128 },
+        "posterDataUrl": { "type": "string", "maxLength": 160000 },
+        "durationSec": { "type": "number" },
+        "sponsorName": { "type": "string", "maxLength": 100 },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "targetUrl": { "type": "string", "maxLength": 500 },
+        "showOnLaunch": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "skipAfterSec": { "type": "number" },
+        "displayDurationSec": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 16 },
+        "startTime": { "type": "string", "maxLength": 8 },
+        "endDate": { "type": "string", "maxLength": 16 },
+        "endTime": { "type": "string", "maxLength": 8 },
+        "daysOfWeek": { "type": "array" },
+        "dailyStartHour": { "type": "string", "maxLength": 8 },
+        "dailyEndHour": { "type": "string", "maxLength": 8 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "metrics": { "type": "object" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "isActive", "createdAt"]
+    },
+    "AdminMessage": {
+      "title": "AdminMessage",
+      "description": "Direct conversation message between platform administrators and any user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["admin", "user"] },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "readByAdmin": { "type": "boolean" },
+        "readByUser": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "senderRole", "senderUid", "body", "createdAt"]
+    },
+    "ArtistVerification": {
+      "title": "ArtistVerification",
+      "description": "Spotify for Artists-style verification request reviewed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "stageName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "realName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 60 },
+        "country": { "type": "string", "maxLength": 80 },
+        "primaryStyle": { "type": "string", "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 800 },
+        "socialLink": { "type": "string", "maxLength": 300 },
+        "distributorName": { "type": "string", "maxLength": 120 },
+        "rightsDeclaration": { "type": "boolean" },
+        "proofImagePreview": { "type": "string", "maxLength": 180000 },
+        "agreedTerms": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "suspensionReason": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "history": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userEmail", "stageName", "realName", "status", "agreedTerms", "createdAt", "updatedAt"]
+    },
+    "AiAgentLog": {
+      "title": "AiAgentLog",
+      "description": "Operational log emitted by Sonora's 24/7 AI management agents.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentId": { "type": "string", "maxLength": 60 },
+        "agentName": { "type": "string", "maxLength": 100 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["ok", "warning", "action"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "agentId", "agentName", "summary", "status", "createdAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Configurable streaming subscription, creator pro, boost, or upcoming offer with numeric limits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["auditeur", "artiste", "label", "boost", "avenir"] },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "price": { "type": "number" },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly", "once"] },
+        "features": { "type": "array" },
+        "limits": { "type": "object" },
+        "maxAccounts": { "type": "number" },
+        "audioQuality": { "type": "string", "maxLength": 60 },
+        "adFree": { "type": "boolean" },
+        "offlineDownloads": { "type": "boolean" },
+        "durationDays": { "type": "number" },
+        "downloadQuota": { "type": "number" },
+        "maxVideosPerMonth": { "type": "number" },
+        "trialDays": { "type": "number" },
+        "discountPct": { "type": "number" },
+        "discountLabel": { "type": "string", "maxLength": 80 },
+        "accessConditions": { "type": "string", "maxLength": 300 },
+        "tierCode": { "type": "string", "enum": ["free", "starter", "pro", "premium"] },
+        "expirationTerms": { "type": "string", "maxLength": 240 },
+        "renewalTerms": { "type": "string", "maxLength": 240 },
+        "targetAudience": { "type": "string", "enum": ["all", "auditeur", "artiste", "label", "annonceur"] },
+        "isUpcoming": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "isPopular": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "price", "billingCycle", "isActive", "updatedAt"]
+    },
+    "MusicCatalog": {
+      "title": "MusicCatalog",
+      "description": "Admin-managed music catalog section shown on the Home page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 260 },
+        "category": { "type": "string", "maxLength": 60 },
+        "trackIds": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "trackIds", "isActive", "updatedAt"]
+    },
+    "MusicChart": {
+      "title": "MusicChart",
+      "description": "Trace Africa-style music chart generated by Gemini AI ranking agents.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "chartTitle": { "type": "string", "maxLength": 140 },
+        "editorialSummary": { "type": "string", "maxLength": 600 },
+        "voiceAnnouncement": { "type": "string", "maxLength": 600 },
+        "winnerTrackId": { "type": "string", "maxLength": 128 },
+        "winnerReason": { "type": "string", "maxLength": 400 },
+        "agentType": { "type": "string", "maxLength": 40 },
+        "entries": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "chartTitle", "entries", "updatedAt"]
+    },
+    "PaymentNetwork": {
+      "title": "PaymentNetwork",
+      "description": "Mobile money or banking network configured by admin for receiving deposits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["mobile", "bank"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "accountName": { "type": "string", "maxLength": 120 },
+        "accountNumber": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "instructions": { "type": "string", "maxLength": 400 },
+        "accentColor": { "type": "string", "maxLength": 24 },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "name", "accountNumber", "isActive", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global configuration: payments, heroBanner, branding (custom logo), aiAutopilot.",
+      "type": "object",
+      "properties": {
+        "currencyName": { "type": "string", "maxLength": 60 },
+        "currencySymbol": { "type": "string", "maxLength": 16 },
+        "workflowMode": { "type": "string", "enum": ["manual_deposit", "hybrid_fast"] },
+        "instructionsTitle": { "type": "string", "maxLength": 120 },
+        "instructionsSteps": { "type": "array" },
+        "requireScreenshot": { "type": "boolean" },
+        "requireVideo": { "type": "boolean" },
+        "requireSenderPhone": { "type": "boolean" },
+        "requireReference": { "type": "boolean" },
+        "autoRedirectCheckout": { "type": "boolean" },
+        "supportNote": { "type": "string", "maxLength": 300 },
+        "bannerDataUrl": { "type": "string", "maxLength": 220000 },
+        "headline": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 260 },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "kicker": { "type": "string", "maxLength": 80 },
+        "brandName": { "type": "string", "maxLength": 40 },
+        "tagline": { "type": "string", "maxLength": 120 },
+        "logoDataUrl": { "type": "string", "maxLength": 160000 },
+        "logoBgColor": { "type": "string", "maxLength": 24 },
+        "logoIconColor": { "type": "string", "maxLength": 24 },
+        "logoShape": { "type": "string", "enum": ["circle", "rounded", "diamond"] },
+        "logoIcon": { "type": "string", "enum": ["music", "disc", "radio", "sparkles", "zap"] },
+        "autopilotEnabled": { "type": "boolean" },
+        "intervalMinutes": { "type": "number" },
+        "lastRunAt": { "type": "string", "maxLength": 64 },
+        "minTrackPrice": { "type": "number" },
+        "maxTrackPrice": { "type": "number" },
+        "sonoraSharePct": { "type": "number" },
+        "artistSharePct": { "type": "number" },
+        "rightsHolderSharePct": { "type": "number" },
+        "processingFeePct": { "type": "number" },
+        "payoutThreshold": { "type": "number" },
+        "payoutDelayLabel": { "type": "string", "maxLength": 120 },
+        "requireCertifiedForSale": { "type": "boolean" },
+        "commercialTerms": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Manual deposit proof submitted by user for admin validation with anti-duplicate reference tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "planId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planName": { "type": "string", "maxLength": 80 },
+        "purchaseType": { "type": "string", "enum": ["subscription", "track_purchase"] },
+        "trackId": { "type": "string", "maxLength": 128 },
+        "trackTitle": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "declaredAmount": { "type": "number" },
+        "currencyName": { "type": "string", "maxLength": 60 },
+        "currencySymbol": { "type": "string", "maxLength": 16 },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly", "once"] },
+        "networkId": { "type": "string", "maxLength": 128 },
+        "networkName": { "type": "string", "maxLength": 80 },
+        "networkType": { "type": "string", "enum": ["mobile", "bank"] },
+        "recipientNumber": { "type": "string", "maxLength": 120 },
+        "senderPhone": { "type": "string", "maxLength": 80 },
+        "referenceCode": { "type": "string", "maxLength": 80 },
+        "normalizedRef": { "type": "string", "maxLength": 80 },
+        "screenshotPreview": { "type": "string", "maxLength": 180000 },
+        "screenshotName": { "type": "string", "maxLength": 160 },
+        "videoPoster": { "type": "string", "maxLength": 120000 },
+        "videoName": { "type": "string", "maxLength": 160 },
+        "videoDurationSec": { "type": "number" },
+        "videoLocalKey": { "type": "string", "maxLength": 128 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "userNote": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["submitted", "pending", "verifying", "needs_info", "escalated", "approved", "rejected", "expired"] },
+        "infoRequestNote": { "type": "string", "maxLength": 400 },
+        "escalationNote": { "type": "string", "maxLength": 400 },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedByEmail": { "type": "string", "maxLength": 180 },
+        "verifiedIndependent": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userEmail", "planId", "planName", "amount", "currencySymbol", "networkName", "networkType", "senderPhone", "status", "createdAt", "updatedAt"]
+    },
+    "Track": {
+      "title": "Track",
+      "description": "Music track published freely by any user or curated by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "artistId": { "type": "string", "maxLength": 128 },
+        "artistName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "album": { "type": "string", "maxLength": 120 },
+        "releaseType": { "type": "string", "enum": ["single", "ep", "album"] },
+        "price": { "type": "number" },
+        "forSale": { "type": "boolean" },
+        "credits": { "type": "object" },
+        "galleryImages": { "type": "array" },
+        "shortVideos": { "type": "array" },
+        "rightsDeclared": { "type": "boolean" },
+        "genre": { "type": "string", "maxLength": 60 },
+        "durationSec": { "type": "number" },
+        "coverUrl": { "type": "string", "maxLength": 500 },
+        "coverPreview": { "type": "string", "maxLength": 160000 },
+        "coverTheme": { "type": "string", "maxLength": 40 },
+        "localAudioKey": { "type": "string", "maxLength": 128 },
+        "audioFileName": { "type": "string", "maxLength": 160 },
+        "lyrics": { "type": "string", "maxLength": 2000 },
+        "isBoosted": { "type": "boolean" },
+        "isMonetized": { "type": "boolean" },
+        "monetizationNote": { "type": "string", "maxLength": 300 },
+        "reportsCount": { "type": "number" },
+        "bpm": { "type": "number" },
+        "synthPreset": { "type": "string", "enum": ["afrobeats", "acoustic", "rnb", "electro", "hiphop", "jazz", "podcast"] },
+        "playsCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "retentionPct": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "artistName", "durationSec", "synthPreset", "playsCount", "likesCount", "status", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User-created music playlist.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 100 },
+        "isPublic": { "type": "boolean" },
+        "trackIds": { "type": "array" },
+        "coverTheme": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "ownerUid", "isPublic", "trackIds", "createdAt", "updatedAt"]
+    },
+    "ArtistComment": {
+      "title": "ArtistComment",
+      "description": "Listener comment on an artist track.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackTitle": { "type": "string", "maxLength": 120 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trackId", "authorUid", "authorName", "content", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User-submitted report on a track or account reviewed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["track", "account"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetTitle": { "type": "string", "maxLength": 160 },
+        "targetOwnerUid": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "details": { "type": "string", "maxLength": 600 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterEmail": { "type": "string", "maxLength": 180 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "resolved", "dismissed"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetType", "targetId", "reason", "reporterUid", "status", "createdAt", "updatedAt"]
+    },
+    "SaleLedgerEntry": {
+      "title": "SaleLedgerEntry",
+      "description": "Immutable financial ledger snapshot capturing commission splits and terms at time of sale approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paymentRequestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "purchaseType": { "type": "string", "enum": ["subscription", "track_purchase"] },
+        "itemTitle": { "type": "string", "maxLength": 160 },
+        "trackId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "maxLength": 128 },
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerEmail": { "type": "string", "maxLength": 180 },
+        "sellerUid": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "operatorName": { "type": "string", "maxLength": 80 },
+        "paymentReference": { "type": "string", "maxLength": 80 },
+        "grossAmount": { "type": "number" },
+        "processingFeePct": { "type": "number" },
+        "processingFeeAmount": { "type": "number" },
+        "netDistributableAmount": { "type": "number" },
+        "currencySymbol": { "type": "string", "maxLength": 16 },
+        "sonoraSharePct": { "type": "number" },
+        "artistSharePct": { "type": "number" },
+        "rightsHolderSharePct": { "type": "number" },
+        "sonoraAmount": { "type": "number" },
+        "artistAmount": { "type": "number" },
+        "rightsHolderAmount": { "type": "number" },
+        "settlementStatus": { "type": "string", "enum": ["pending_clearance", "available", "refunded", "disputed"] },
+        "commercialTermsSnapshot": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "paymentRequestId", "purchaseType", "itemTitle", "buyerUid", "grossAmount", "currencySymbol", "sonoraSharePct", "artistSharePct", "rightsHolderSharePct", "createdAt"]
+    },
+    "AdvertiserProfile": {
+      "title": "AdvertiserProfile",
+      "description": "Brand or sponsor account inside the Sonora Advertiser Portal.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "sector": { "type": "string", "maxLength": 80 },
+        "website": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 800 },
+        "logoDataUrl": { "type": "string", "maxLength": 160000 },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "companyName", "contactName", "email", "isVerified", "createdAt", "updatedAt"]
+    },
+    "AdCatalogOffer": {
+      "title": "AdCatalogOffer",
+      "description": "Configurable advertising package created by admins without code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "format": { "type": "string", "enum": ["app_launch_video", "fullscreen_interstitial", "home_sponsored", "sponsored_artist", "sponsored_album", "sponsored_video", "discovery_slot", "timed_campaign"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "basePrice": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "cpmRate": { "type": "number" },
+        "cpcRate": { "type": "number" },
+        "includedPlacements": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "format", "basePrice", "durationDays", "isActive", "updatedAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Scheduled advertising campaign with payment verification, negotiation thread, and real measured stats.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "advertiserUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "advertiserName": { "type": "string", "maxLength": 120 },
+        "advertiserEmail": { "type": "string", "maxLength": 180 },
+        "offerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "format": { "type": "string", "enum": ["app_launch_video", "fullscreen_interstitial", "home_sponsored", "sponsored_artist", "sponsored_album", "sponsored_video", "discovery_slot", "timed_campaign"] },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "targetUrl": { "type": "string", "maxLength": 500 },
+        "targetEntityId": { "type": "string", "maxLength": 128 },
+        "mediaType": { "type": "string", "enum": ["image", "video", "artist", "album"] },
+        "mediaDataUrl": { "type": "string", "maxLength": 190000 },
+        "videoLocalKey": { "type": "string", "maxLength": 128 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["quote_requested", "negotiating", "awaiting_payment", "pending_approval", "approved", "scheduled", "active", "paused", "suspended", "rejected", "cancelled", "completed"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending_verification", "paid"] },
+        "paymentSenderPhone": { "type": "string", "maxLength": 80 },
+        "paymentReference": { "type": "string", "maxLength": 80 },
+        "paymentProofPreview": { "type": "string", "maxLength": 180000 },
+        "budget": { "type": "number" },
+        "quoteAmount": { "type": "number" },
+        "spentAmount": { "type": "number" },
+        "cpmRate": { "type": "number" },
+        "cpcRate": { "type": "number" },
+        "impressionsLimit": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 16 },
+        "startTime": { "type": "string", "maxLength": 8 },
+        "endDate": { "type": "string", "maxLength": 16 },
+        "endTime": { "type": "string", "maxLength": 8 },
+        "daysOfWeek": { "type": "array" },
+        "dailyStartHour": { "type": "string", "maxLength": 8 },
+        "dailyEndHour": { "type": "string", "maxLength": 8 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "sortOrder": { "type": "number" },
+        "skipAfterSec": { "type": "number" },
+        "displayDurationSec": { "type": "number" },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "quoteHistory": { "type": "array" },
+        "metrics": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "advertiserUid", "title", "format", "status", "paymentStatus", "budget", "spentAmount", "metrics", "createdAt", "updatedAt"]
+    },
+    "AdEvent": {
+      "title": "AdEvent",
+      "description": "Real measured advertising event log (impression, view, complete, click, conversion).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["impression", "view", "complete", "click", "conversion"] },
+        "watchSec": { "type": "number" },
+        "placement": { "type": "string", "maxLength": 80 },
+        "viewerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "campaignId", "type", "placement", "createdAt"]
+    },
+    "PaymentReferenceLock": {
+      "title": "PaymentReferenceLock",
+      "description": "Immutable lock document keyed by normalized Mobile Money reference to prevent validating two orders with the same transaction reference.",
+      "type": "object",
+      "properties": {
+        "normalizedRef": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[A-Z0-9_\\-]+$" },
+        "paymentRequestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "operatorName": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "number" },
+        "lockedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["normalizedRef", "paymentRequestId", "amount", "createdAt"]
+    },
+    "ArtistPayout": {
+      "title": "ArtistPayout",
+      "description": "Manual artist payout request and confirmed disbursement with mandatory transaction proof.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "artistUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "artistEmail": { "type": "string", "maxLength": 180 },
+        "artistName": { "type": "string", "maxLength": 120 },
+        "requestedAmount": { "type": "number" },
+        "currencySymbol": { "type": "string", "maxLength": 16 },
+        "operatorName": { "type": "string", "maxLength": 80 },
+        "beneficiaryName": { "type": "string", "maxLength": 120 },
+        "destinationNumber": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["requested", "under_review", "processing", "paid", "rejected", "cancelled"] },
+        "paidAmount": { "type": "number" },
+        "paidDate": { "type": "string", "maxLength": 32 },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "proofImagePreview": { "type": "string", "maxLength": 180000 },
+        "proofFileName": { "type": "string", "maxLength": 160 },
+        "estimatedDelayLabel": { "type": "string", "maxLength": 120 },
+        "artistNote": { "type": "string", "maxLength": 400 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "processedBy": { "type": "string", "maxLength": 128 },
+        "processedByEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "artistUid", "artistEmail", "artistName", "requestedAmount", "currencySymbol", "operatorName", "beneficiaryName", "destinationNumber", "status", "createdAt", "updatedAt"]
+    },
+    "FinancialDispute": {
+      "title": "FinancialDispute",
+      "description": "Refund request, payment dispute, statement reconciliation, or anomaly record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["refund", "dispute", "reconciliation", "anomaly"] },
+        "status": { "type": "string", "enum": ["open", "investigating", "resolved", "rejected"] },
+        "paymentRequestId": { "type": "string", "maxLength": 128 },
+        "saleId": { "type": "string", "maxLength": 128 },
+        "payoutId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "amount": { "type": "number" },
+        "currencySymbol": { "type": "string", "maxLength": 16 },
+        "referenceCode": { "type": "string", "maxLength": 80 },
+        "reason": { "type": "string", "maxLength": 600 },
+        "resolutionNote": { "type": "string", "maxLength": 600 },
+        "proofImagePreview": { "type": "string", "maxLength": 180000 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 180 },
+        "resolvedByEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "status", "amount", "currencySymbol", "reason", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "FinancialAuditLog": {
+      "title": "FinancialAuditLog",
+      "description": "Immutable append-only audit trail for financial actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["payment", "payout", "sale", "config", "network", "dispute", "admin", "team", "incident", "user", "broadcast", "agent", "editorial", "creator_group", "certification", "trophy", "chart", "ceremony", "talent"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "metadata": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "AdminTeamGroup": {
+      "title": "AdminTeamGroup",
+      "description": "Delegated admin team group with preset role, granular permissions, and member emails.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "rolePreset": { "type": "string", "enum": ["super_admin", "finance_agent", "support_moderator"] },
+        "permissions": { "type": "array" },
+        "memberEmails": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdByEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "rolePreset", "permissions", "memberEmails", "isActive", "createdByEmail", "createdAt", "updatedAt"]
+    },
+    "OperationalIncident": {
+      "title": "OperationalIncident",
+      "description": "Tracked incident, claim, refund request, or operational ticket with append-only history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["payment_missing", "bad_reference", "duplicate_payment", "download_failed", "subscription_not_activated", "payout_delayed", "ad_not_delivered", "claim", "refund", "other"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["open", "assigned", "investigating", "escalated", "resolved", "closed"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "assigneeEmail": { "type": "string", "maxLength": 180 },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "relatedEntityId": { "type": "string", "maxLength": 128 },
+        "resolutionNote": { "type": "string", "maxLength": 600 },
+        "history": { "type": "array" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "severity", "status", "title", "description", "history", "createdByUid", "createdByEmail", "createdAt", "updatedAt"]
+    },
+    "BroadcastAnnouncement": {
+      "title": "BroadcastAnnouncement",
+      "description": "Targeted or global admin announcement with optional schedule and safe document link.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "audience": { "type": "string", "enum": ["all", "listeners", "artists", "advertisers", "partners"] },
+        "attachmentLabel": { "type": "string", "maxLength": 120 },
+        "attachmentUrl": { "type": "string", "maxLength": 500 },
+        "scheduledFor": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["scheduled", "sent", "cancelled"] },
+        "recipientCount": { "type": "number" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 180 },
+        "sentAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "body", "audience", "status", "recipientCount", "createdByUid", "createdByEmail", "createdAt", "updatedAt"]
+    },
+    "UserModerationLog": {
+      "title": "UserModerationLog",
+      "description": "Immutable append-only history of user suspension, block, review, and restoration decisions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetEmail": { "type": "string", "maxLength": 180 },
+        "action": { "type": "string", "enum": ["suspend", "block", "restore", "review"] },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetUid", "targetEmail", "action", "reason", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, unlocked features, limits, verification badge, and subscription info."
+    },
+    "/adminInvites/{emailKey}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Email-based co-admin and financial agent allowlist."
+    },
+    "/sponsors/{sponsorId}": {
+      "schema": { "$ref": "#/entities/SponsorAd" },
+      "description": "Sponsor ads and partner promotions."
+    },
+    "/musicStyles/{styleId}": {
+      "schema": { "$ref": "#/entities/MusicStyle" },
+      "description": "Wide catalog of music styles including upcoming future styles."
+    },
+    "/promoVideos/{videoId}": {
+      "schema": { "$ref": "#/entities/PromoVideo" },
+      "description": "Short promotional videos published and removed by admins."
+    },
+    "/adminMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AdminMessage" },
+      "description": "Direct messaging threads between admins and platform users."
+    },
+    "/artistVerifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/ArtistVerification" },
+      "description": "Spotify-style artist verification requests reviewed by admins."
+    },
+    "/aiAgentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiAgentLog" },
+      "description": "Operational activity logs from 24/7 AI management agents."
+    },
+    "/subscriptionPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "15+ catalog offers including creator pro, boosts, and upcoming features."
+    },
+    "/catalogs/{catalogId}": {
+      "schema": { "$ref": "#/entities/MusicCatalog" },
+      "description": "Admin-managed custom music catalogs rendered on the Home screen."
+    },
+    "/charts/{chartId}": {
+      "schema": { "$ref": "#/entities/MusicChart" },
+      "description": "Trace Africa-style AI rankings published by Admin AI ranking agents."
+    },
+    "/paymentNetworks/{networkId}": {
+      "schema": { "$ref": "#/entities/PaymentNetwork" },
+      "description": "Active Mobile Money and Bank payment networks."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global payments, heroBanner, branding (custom logo), aiAutopilot, and commerce."
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Manual deposit proofs submitted by users and reviewed by admins."
+    },
+    "/paymentReferences/{refKey}": {
+      "schema": { "$ref": "#/entities/PaymentReferenceLock" },
+      "description": "Immutable unique lock preventing duplicate Mobile Money transaction references."
+    },
+    "/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Published music tracks and artist stats."
+    },
+    "/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "User playlists."
+    },
+    "/artistComments/{commentId}": {
+      "schema": { "$ref": "#/entities/ArtistComment" },
+      "description": "Listener comments shown in Artist Studio."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Explicitly authorized admin records."
+    },
+    "/contentReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "User-submitted reports on tracks or accounts for admin moderation."
+    },
+    "/salesLedger/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleLedgerEntry" },
+      "description": "Immutable ledger of validated sales with locked commission splits and fees."
+    },
+    "/artistPayouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/ArtistPayout" },
+      "description": "Manual artist payout requests and proof-verified disbursements."
+    },
+    "/financialDisputes/{disputeId}": {
+      "schema": { "$ref": "#/entities/FinancialDispute" },
+      "description": "Refunds, payment disputes, statement reconciliations, and anomaly tickets."
+    },
+    "/financialAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FinancialAuditLog" },
+      "description": "Immutable append-only audit trail for financial operations."
+    },
+    "/advertiserProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/AdvertiserProfile" },
+      "description": "Brand and sponsor accounts."
+    },
+    "/adCatalogOffers/{offerId}": {
+      "schema": { "$ref": "#/entities/AdCatalogOffer" },
+      "description": "Admin-configurable advertising packages."
+    },
+    "/adCampaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/AdCampaign" },
+      "description": "Scheduled advertising campaigns, quotes, payment proofs, and metrics."
+    },
+    "/adEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AdEvent" },
+      "description": "Measured advertising telemetry events."
+    },
+    "/teamGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/AdminTeamGroup" },
+      "description": "Delegated admin team groups with preset role and granular permissions."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/OperationalIncident" },
+      "description": "Operational incidents, claims, and support tickets with append-only history."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/BroadcastAnnouncement" },
+      "description": "Targeted or global admin broadcasts with optional schedule and document link."
+    },
+    "/moderationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UserModerationLog" },
+      "description": "Immutable append-only moderation history for user accounts."
+    },
+    "/editorialFeatures/{featureId}": {
+      "schema": { "type": "object" },
+      "description": "Admin-curated editorial selections, thematic collections, discovery weeks, and new-talent spotlights (distinct from paid ads)."
+    },
+    "/creatorGroups/{groupId}": {
+      "schema": { "type": "object" },
+      "description": "Creator groups segmented by category, region, tier, or status for targeted admin messaging."
+    },
+    "/certificationTypes/{typeId}": {
+      "schema": { "type": "object" },
+      "description": "Configurable certification badges (verified, recognized, partner, official, ambassador, awarded)."
+    },
+    "/creatorCertifications/{certId}": {
+      "schema": { "type": "object" },
+      "description": "Issued creator certifications with expiration and immutable decision history."
+    },
+    "/trophies/{trophyId}": {
+      "schema": { "type": "object" },
+      "description": "Configurable trophy templates with reward value, criteria, and validity."
+    },
+    "/creatorTrophies/{awardId}": {
+      "schema": { "type": "object" },
+      "description": "Official trophies awarded to creators and displayed in their award showcase."
+    },
+    "/socialCharts/{chartId}": {
+      "schema": { "type": "object" },
+      "description": "Category and geographic Social Media Charts (including Côte d'Ivoire, Africa, International) with anti-fraud flags."
+    },
+    "/awardCeremonies/{ceremonyId}": {
+      "schema": { "type": "object" },
+      "description": "Monthly, quarterly, and annual Social Media Awards ceremonies."
+    },
+    "/awardNominees/{nomineeId}": {
+      "schema": { "type": "object" },
+      "description": "Official ceremony nominees with real stats snapshot, public vote count, and optional jury score."
+    },
+    "/awardVotes/{voteId}": {
+      "schema": { "type": "object" },
+      "description": "One immutable vote per verified user per ceremony category."
+    },
+    "/newTalentPicks/{pickId}": {
+      "schema": { "type": "object" },
+      "description": "New Talent discovery selections, invitations, and temporary spotlights."
+    },
+    "/communities/{communityId}": {
+      "schema": { "type": "object" },
+      "description": "Public and private creator/fan communities with managers, members, loyal badges, and events."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "type": "object" },
+      "description": "Community discussions and member-only posts."
+    },
+    "/festivals/{festivalId}": {
+      "schema": { "type": "object" },
+      "description": "Regional, national, African, and international creator festivals."
+    },
+    "/ambassadors/{ambassadorId}": {
+      "schema": { "type": "object" },
+      "description": "Official ambassador program with invitations, missions, objectives, contracts, and verified rewards."
+    },
+    "/collaborations/{collabId}": {
+      "schema": { "type": "object" },
+      "description": "Creator collaboration marketplace requests, joint videos, collective projects, and history."
+    },
+    "/brandPartnerships/{proposalId}": {
+      "schema": { "type": "object" },
+      "description": "Brand/sponsor partnership proposals requiring admin validation."
+    },
+    "/academyCourses/{courseId}": {
+      "schema": { "type": "object" },
+      "description": "International Creator Academy video courses and resource library."
+    },
+    "/academyCertificates/{certId}": {
+      "schema": { "type": "object" },
+      "description": "Immutable training certificates earned by creators."
+    },
+    "/creatorRecords/{recordId}": {
+      "schema": { "type": "object" },
+      "description": "Gallery of exploits and records (admin-verified before public display)."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "type": "object" },
+      "description": "Moderated creator challenges and competitions."
+    },
+    "/challengeEntries/{entryId}": {
+      "schema": { "type": "object" },
+      "description": "Challenge participant works, finalists, jury scores, and public vote totals."
+    },
+    "/challengeVotes/{voteId}": {
+      "schema": { "type": "object" },
+      "description": "One immutable vote per authenticated user per challenge."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "type": "object" },
+      "description": "Creator support, claims, moderation appeals, impersonation and abuse tickets."
+    },
+    "/orgNotifications/{notifId}": {
+      "schema": { "type": "object" },
+      "description": "Per-user notifications across all 12 ecosystem organizations."
+    },
+    "/awardVotePayments/{paymentId}": {
+      "schema": { "type": "object" },
+      "description": "Mobile Money deposit proofs for paid electoral votes awaiting admin validation."
+    },
+    "/uiSpecPolicies/{policyId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_UI_SPECIFICATION_ENGINE mandatory governance rules locked by the founder."
+    },
+    "/interfaceReferences/{refId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_INTERFACE_REFERENCE_CENTER visual specs, responsive rules, lock status, and version history."
+    },
+    "/brandIdentityAssets/{assetId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_BRAND_IDENTITY_MANAGER logos, icons, SVG/PNG/JPEG exports, founder approval flow, and version history."
+    },
+    "/designLibraryItems/{itemId}": {
+      "schema": { "type": "object" },
+      "description": "Central Media & Design Library index linking every interface reference and brand identity asset."
+    },
+    "/sonoraAssets/{assetId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_ASSET_LIBRARY & SONORA_MEDIA_CENTER & SONORA_DESIGN_STUDIO versioned visual and audiovisual assets."
+    },
+    "/aiCatalogAgents/{agentId}": {
+      "schema": { "type": "object" },
+      "description": "Admin-only real-time AI catalog agents watching Sonora platform domains and applying admin changes live."
+    },
+    "/adminPublications/{pubId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_ADMIN_PUBLICATION official announcements, promos, spotlights, events, and partner posts."
+    },
+    "/sponsorMediaItems/{itemId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_SPONSOR_MEDIA_MANAGER sponsor logos/banners/videos linked to existing sponsors and SONORA_ASSET_LIBRARY with rights verification."
+    },
+    "/aiChatThreads/{threadId}": {
+      "schema": { "type": "object" },
+      "description": "Admin-only persistent multi-turn conversations between the administrator and Sonora AI catalog agents."
+    },
+    "/liveShows/{showId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_LIVE_PRODUCTION_STUDIO official shows, conductors, sequences, music rights validation, and broadcast control states."
+    },
+    "/liveChatMessages/{msgId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_LIVE_CHAT_ENGINE moderated public chat messages and official announcements per live show."
+    },
+    "/liveModerationLogs/{logId}": {
+      "schema": { "type": "object" },
+      "description": "Immutable admin moderation audit log for Sonora Live chat and control room actions."
+    }
+  }
+}

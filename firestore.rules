@@ -1,0 +1,3003 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'mariamangare835@gmail.com',
+          'mohamedsidibemery@gmail.com'
+        ];
+    }
+
+    function isInvitedAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/adminInvites/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/adminInvites/$(request.auth.token.email.lower())).data.active == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        isInvitedAdmin() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStringOpt(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isNumberOpt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isBoolOpt(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isStringListOpt(data, key, maxSize) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= 260))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'subscriptionStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'role', 'accountType',
+          'artistName', 'artistBio', 'artistBannerUrl', 'publicInfo',
+          'artistVerified', 'verificationStatus',
+          'activePlanId', 'activePlanName', 'activeFeatures', 'activeLimits',
+          'boostCredits', 'uploadsThisMonth',
+          'subscriptionStatus', 'subscriptionExpiresAt',
+          'likedTrackIds', 'followedArtistIds', 'downloadedTrackIds',
+          'purchasedTrackIds', 'recentlyPlayedIds',
+          'country', 'city', 'ageGroup', 'isMonetized', 'notificationsEnabled',
+          'dataSaver', 'audioQualityPref', 'language', 'isSuspended', 'suspendedReason',
+          'isBlocked', 'blockedReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        isStringOpt(data, 'photoURL', 500) &&
+        data.role in ['listener', 'artist', 'admin'] &&
+        (!('accountType' in data) || data.accountType in ['listener', 'artist', 'producer', 'composer_rights', 'admin']) &&
+        isStringOpt(data, 'artistName', 100) &&
+        isStringOpt(data, 'artistBio', 800) &&
+        isStringOpt(data, 'artistBannerUrl', 500) &&
+        isStringOpt(data, 'publicInfo', 400) &&
+        isBoolOpt(data, 'artistVerified') &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['none', 'pending', 'approved', 'rejected']) &&
+        isStringOpt(data, 'activePlanId', 128) &&
+        isStringOpt(data, 'activePlanName', 80) &&
+        isStringListOpt(data, 'activeFeatures', 20) &&
+        (!('activeLimits' in data) || (data.activeLimits is map && data.activeLimits.size() <= 12)) &&
+        isNumberOpt(data, 'boostCredits', 0, 1000000) &&
+        isNumberOpt(data, 'uploadsThisMonth', 0, 100000) &&
+        data.subscriptionStatus in ['free', 'pending', 'active', 'expired'] &&
+        isStringOpt(data, 'subscriptionExpiresAt', 64) &&
+        isStringListOpt(data, 'likedTrackIds', 200) &&
+        isStringListOpt(data, 'followedArtistIds', 100) &&
+        isStringListOpt(data, 'downloadedTrackIds', 300) &&
+        isStringListOpt(data, 'purchasedTrackIds', 300) &&
+        isStringListOpt(data, 'recentlyPlayedIds', 100) &&
+        isStringOpt(data, 'country', 80) &&
+        isStringOpt(data, 'city', 80) &&
+        isStringOpt(data, 'ageGroup', 24) &&
+        isBoolOpt(data, 'isMonetized') &&
+        isBoolOpt(data, 'notificationsEnabled') &&
+        isBoolOpt(data, 'dataSaver') &&
+        isStringOpt(data, 'audioQualityPref', 40) &&
+        isStringOpt(data, 'language', 24) &&
+        isBoolOpt(data, 'isSuspended') &&
+        isStringOpt(data, 'suspendedReason', 300) &&
+        isBoolOpt(data, 'isBlocked') &&
+        isStringOpt(data, 'blockedReason', 300) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminInvite(data, emailKey) {
+      return data.keys().hasAll(['email', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'label', 'rolePreset', 'addedBy', 'active', 'createdAt']) &&
+        data.email is string && data.email.lower() == emailKey &&
+        data.email.size() >= 5 && data.email.size() <= 180 &&
+        isStringOpt(data, 'label', 100) &&
+        (!('rolePreset' in data) || data.rolePreset in ['super_admin', 'finance_agent', 'support_moderator']) &&
+        isStringOpt(data, 'addedBy', 180) &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSponsorAd(data, sponsorId) {
+      return data.keys().hasAll(['id', 'title', 'sponsorName', 'placement', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'sponsorName', 'description', 'ctaLabel', 'targetUrl',
+          'placement', 'imageDataUrl', 'accentColor', 'budgetLabel',
+          'isActive', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == sponsorId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.sponsorName is string && data.sponsorName.size() >= 1 && data.sponsorName.size() <= 100 &&
+        isStringOpt(data, 'description', 500) &&
+        isStringOpt(data, 'ctaLabel', 60) &&
+        isStringOpt(data, 'targetUrl', 500) &&
+        data.placement in ['home_banner', 'catalog_card', 'partner_promo', 'audio_spot'] &&
+        isStringOpt(data, 'imageDataUrl', 190000) &&
+        isStringOpt(data, 'accentColor', 24) &&
+        isStringOpt(data, 'budgetLabel', 60) &&
+        data.isActive is bool &&
+        isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMusicStyle(data, styleId) {
+      return data.keys().hasAll(['id', 'name', 'isUpcoming', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'description', 'accentColor',
+          'isUpcoming', 'isActive', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == styleId && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isStringOpt(data, 'category', 60) &&
+        isStringOpt(data, 'description', 260) &&
+        isStringOpt(data, 'accentColor', 24) &&
+        data.isUpcoming is bool &&
+        data.isActive is bool &&
+        isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPromoVideo(data, videoId) {
+      return data.keys().hasAll(['id', 'title', 'isActive', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'mediaType', 'imageDataUrl',
+          'videoUrl', 'videoLocalKey', 'posterDataUrl', 'durationSec', 'sponsorName',
+          'ctaLabel', 'targetUrl', 'showOnLaunch', 'sortOrder', 'skipAfterSec',
+          'displayDurationSec', 'startDate', 'startTime', 'endDate', 'endTime',
+          'daysOfWeek', 'dailyStartHour', 'dailyEndHour', 'timezone', 'metrics',
+          'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == videoId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isStringOpt(data, 'description', 400) &&
+        isStringOpt(data, 'category', 60) &&
+        (!('mediaType' in data) || data.mediaType in ['video', 'image']) &&
+        isStringOpt(data, 'imageDataUrl', 190000) &&
+        isStringOpt(data, 'videoUrl', 500) &&
+        isStringOpt(data, 'videoLocalKey', 128) &&
+        isStringOpt(data, 'posterDataUrl', 160000) &&
+        isNumberOpt(data, 'durationSec', 0, 3600) &&
+        isStringOpt(data, 'sponsorName', 100) &&
+        isStringOpt(data, 'ctaLabel', 60) &&
+        isStringOpt(data, 'targetUrl', 500) &&
+        isBoolOpt(data, 'showOnLaunch') &&
+        isNumberOpt(data, 'sortOrder', 0, 10000) &&
+        isNumberOpt(data, 'skipAfterSec', 0, 60) &&
+        isNumberOpt(data, 'displayDurationSec', 2, 120) &&
+        isStringOpt(data, 'startDate', 16) &&
+        isStringOpt(data, 'startTime', 8) &&
+        isStringOpt(data, 'endDate', 16) &&
+        isStringOpt(data, 'endTime', 8) &&
+        (!('daysOfWeek' in data) || (data.daysOfWeek is list && data.daysOfWeek.size() <= 7)) &&
+        isStringOpt(data, 'dailyStartHour', 8) &&
+        isStringOpt(data, 'dailyEndHour', 8) &&
+        isStringOpt(data, 'timezone', 64) &&
+        (!('metrics' in data) || (data.metrics is map && data.metrics.size() <= 10)) &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAdminMessage(data, messageId) {
+      return data.keys().hasAll(['id', 'userId', 'senderRole', 'senderUid', 'body', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'senderRole', 'senderUid',
+          'senderName', 'body', 'readByAdmin', 'readByUser', 'createdAt'
+        ]) &&
+        data.id is string && data.id == messageId && isValidId(data.id) &&
+        data.userId is string && isValidId(data.userId) &&
+        isStringOpt(data, 'userEmail', 180) &&
+        isStringOpt(data, 'userName', 100) &&
+        data.senderRole in ['admin', 'user'] &&
+        data.senderUid is string && isValidId(data.senderUid) &&
+        isStringOpt(data, 'senderName', 100) &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1200 &&
+        isBoolOpt(data, 'readByAdmin') &&
+        isBoolOpt(data, 'readByUser') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidArtistVerification(data, verificationId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'stageName', 'realName', 'status',
+          'agreedTerms', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'stageName', 'realName', 'contactPhone', 'country',
+          'primaryStyle', 'bio', 'socialLink', 'distributorName', 'rightsDeclaration',
+          'proofImagePreview', 'agreedTerms', 'status', 'adminNote', 'suspensionReason',
+          'reviewedBy', 'history', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == verificationId && isValidId(data.id) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
+        data.stageName is string && data.stageName.size() >= 1 && data.stageName.size() <= 100 &&
+        data.realName is string && data.realName.size() >= 1 && data.realName.size() <= 120 &&
+        isStringOpt(data, 'contactPhone', 60) &&
+        isStringOpt(data, 'country', 80) &&
+        isStringOpt(data, 'primaryStyle', 80) &&
+        isStringOpt(data, 'bio', 800) &&
+        isStringOpt(data, 'socialLink', 300) &&
+        isStringOpt(data, 'distributorName', 120) &&
+        isBoolOpt(data, 'rightsDeclaration') &&
+        isStringOpt(data, 'proofImagePreview', 180000) &&
+        data.agreedTerms is bool &&
+        data.status in ['pending', 'approved', 'rejected', 'suspended'] &&
+        isStringOpt(data, 'adminNote', 400) &&
+        isStringOpt(data, 'suspensionReason', 400) &&
+        isStringOpt(data, 'reviewedBy', 128) &&
+        (!('history' in data) || (data.history is list && data.history.size() <= 30)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiAgentLog(data, logId) {
+      return data.keys().hasAll(['id', 'agentId', 'agentName', 'summary', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'agentId', 'agentName', 'summary', 'status', 'createdAt']) &&
+        data.id is string && data.id == logId && isValidId(data.id) &&
+        data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 60 &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 100 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 800 &&
+        data.status in ['ok', 'warning', 'action'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubscriptionPlan(data, planId) {
+      return data.keys().hasAll(['id', 'name', 'price', 'billingCycle', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'tagline', 'price', 'billingCycle', 'features',
+          'limits', 'maxAccounts', 'audioQuality', 'adFree', 'offlineDownloads',
+          'durationDays', 'downloadQuota', 'maxVideosPerMonth', 'trialDays', 'discountPct',
+          'discountLabel', 'accessConditions', 'tierCode',
+          'expirationTerms', 'renewalTerms', 'targetAudience',
+          'isUpcoming', 'isActive', 'isPopular', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == planId && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('category' in data) || data.category in ['auditeur', 'artiste', 'label', 'boost', 'avenir']) &&
+        isStringOpt(data, 'tagline', 200) &&
+        data.price is number && data.price >= 0 && data.price <= 100000000 &&
+        data.billingCycle in ['monthly', 'yearly', 'once'] &&
+        isStringListOpt(data, 'features', 12) &&
+        (!('limits' in data) || (data.limits is map && data.limits.size() <= 12)) &&
+        isNumberOpt(data, 'maxAccounts', 1, 100) &&
+        isStringOpt(data, 'audioQuality', 60) &&
+        isBoolOpt(data, 'adFree') &&
+        isBoolOpt(data, 'offlineDownloads') &&
+        isNumberOpt(data, 'durationDays', 1, 3650) &&
+        isNumberOpt(data, 'downloadQuota', 0, 100000) &&
+        isNumberOpt(data, 'maxVideosPerMonth', 0, 100000) &&
+        isNumberOpt(data, 'trialDays', 0, 90) &&
+        isNumberOpt(data, 'discountPct', 0, 100) &&
+        isStringOpt(data, 'discountLabel', 80) &&
+        isStringOpt(data, 'accessConditions', 300) &&
+        (!('tierCode' in data) || data.tierCode in ['free', 'starter', 'pro', 'premium']) &&
+        isStringOpt(data, 'expirationTerms', 240) &&
+        isStringOpt(data, 'renewalTerms', 240) &&
+        (!('targetAudience' in data) || data.targetAudience in ['all', 'auditeur', 'artiste', 'label', 'annonceur']) &&
+        isBoolOpt(data, 'isUpcoming') &&
+        data.isActive is bool &&
+        isBoolOpt(data, 'isPopular') &&
+        isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMusicCatalog(data, catalogId) {
+      return data.keys().hasAll(['id', 'title', 'trackIds', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'title', 'description', 'category', 'trackIds', 'isActive', 'sortOrder', 'updatedAt']) &&
+        data.id is string && data.id == catalogId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        isStringOpt(data, 'description', 260) &&
+        isStringOpt(data, 'category', 60) &&
+        data.trackIds is list && data.trackIds.size() <= 60 &&
+        (data.trackIds.size() == 0 || (data.trackIds[0] is string && data.trackIds[0].size() <= 128)) &&
+        data.isActive is bool &&
+        isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMusicChart(data, chartId) {
+      return data.keys().hasAll(['id', 'category', 'chartTitle', 'entries', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'category', 'chartTitle', 'editorialSummary', 'voiceAnnouncement',
+          'winnerTrackId', 'winnerReason', 'agentType', 'entries', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == chartId && isValidId(data.id) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.chartTitle is string && data.chartTitle.size() >= 1 && data.chartTitle.size() <= 140 &&
+        isStringOpt(data, 'editorialSummary', 600) &&
+        isStringOpt(data, 'voiceAnnouncement', 600) &&
+        isStringOpt(data, 'winnerTrackId', 128) &&
+        isStringOpt(data, 'winnerReason', 400) &&
+        isStringOpt(data, 'agentType', 40) &&
+        data.entries is list && data.entries.size() <= 25 &&
+        (data.entries.size() == 0 || data.entries[0] is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentNetwork(data, networkId) {
+      return data.keys().hasAll(['id', 'type', 'name', 'accountNumber', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'type', 'name', 'accountName', 'accountNumber',
+          'instructions', 'accentColor', 'isActive', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == networkId && isValidId(data.id) &&
+        data.type in ['mobile', 'bank'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isStringOpt(data, 'accountName', 120) &&
+        data.accountNumber is string && data.accountNumber.size() >= 3 && data.accountNumber.size() <= 120 &&
+        isStringOpt(data, 'instructions', 400) &&
+        isStringOpt(data, 'accentColor', 24) &&
+        data.isActive is bool &&
+        isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly([
+          'currencyName', 'currencySymbol', 'workflowMode', 'instructionsTitle',
+          'instructionsSteps', 'requireScreenshot', 'requireVideo',
+          'requireSenderPhone', 'requireReference', 'autoRedirectCheckout',
+          'supportNote', 'bannerDataUrl', 'headline', 'subtitle', 'ctaLabel',
+          'kicker', 'brandName', 'tagline', 'logoDataUrl', 'logoBgColor',
+          'logoIconColor', 'logoShape', 'logoIcon',
+          'autopilotEnabled', 'intervalMinutes', 'lastRunAt',
+          'minTrackPrice', 'maxTrackPrice', 'processingFeePct', 'sonoraSharePct',
+          'artistSharePct', 'rightsHolderSharePct', 'payoutThreshold',
+          'payoutDelayLabel', 'requireCertifiedForSale', 'commercialTerms',
+          'communitiesAllowMemberCreation', 'communityPostsRequireApproval',
+          'challengesRequireModeration', 'challengePublicVoteDefault',
+          'ambassadorAutoInviteThreshold', 'brandMinPartnershipBudget',
+          'academyCertMinMinutes', 'supportSlaHours',
+          'regionalProgressionLevels', 'observatoryPublicEnabled',
+          'updatedAt'
+        ]) &&
+        isStringOpt(data, 'currencyName', 60) &&
+        isStringOpt(data, 'currencySymbol', 16) &&
+        (!('workflowMode' in data) || data.workflowMode in ['manual_deposit', 'hybrid_fast']) &&
+        isStringOpt(data, 'instructionsTitle', 120) &&
+        isStringListOpt(data, 'instructionsSteps', 8) &&
+        isBoolOpt(data, 'requireScreenshot') &&
+        isBoolOpt(data, 'requireVideo') &&
+        isBoolOpt(data, 'requireSenderPhone') &&
+        isBoolOpt(data, 'requireReference') &&
+        isBoolOpt(data, 'autoRedirectCheckout') &&
+        isStringOpt(data, 'supportNote', 300) &&
+        isStringOpt(data, 'bannerDataUrl', 220000) &&
+        isStringOpt(data, 'headline', 120) &&
+        isStringOpt(data, 'subtitle', 260) &&
+        isStringOpt(data, 'ctaLabel', 60) &&
+        isStringOpt(data, 'kicker', 80) &&
+        isStringOpt(data, 'brandName', 40) &&
+        isStringOpt(data, 'tagline', 120) &&
+        isStringOpt(data, 'logoDataUrl', 160000) &&
+        isStringOpt(data, 'logoBgColor', 24) &&
+        isStringOpt(data, 'logoIconColor', 24) &&
+        (!('logoShape' in data) || data.logoShape in ['circle', 'rounded', 'diamond']) &&
+        (!('logoIcon' in data) || data.logoIcon in ['music', 'disc', 'radio', 'sparkles', 'zap']) &&
+        isBoolOpt(data, 'autopilotEnabled') &&
+        isNumberOpt(data, 'intervalMinutes', 5, 1440) &&
+        isStringOpt(data, 'lastRunAt', 64) &&
+        isNumberOpt(data, 'minTrackPrice', 0, 10000000) &&
+        isNumberOpt(data, 'maxTrackPrice', 0, 100000000) &&
+        isNumberOpt(data, 'processingFeePct', 0, 30) &&
+        isNumberOpt(data, 'sonoraSharePct', 0, 100) &&
+        isNumberOpt(data, 'artistSharePct', 0, 100) &&
+        isNumberOpt(data, 'rightsHolderSharePct', 0, 100) &&
+        isNumberOpt(data, 'payoutThreshold', 0, 100000000) &&
+        isStringOpt(data, 'payoutDelayLabel', 120) &&
+        isBoolOpt(data, 'requireCertifiedForSale') &&
+        isStringOpt(data, 'commercialTerms', 1000) &&
+        isBoolOpt(data, 'communitiesAllowMemberCreation') &&
+        isBoolOpt(data, 'communityPostsRequireApproval') &&
+        isBoolOpt(data, 'challengesRequireModeration') &&
+        isBoolOpt(data, 'challengePublicVoteDefault') &&
+        isNumberOpt(data, 'ambassadorAutoInviteThreshold', 0, 100000000) &&
+        isNumberOpt(data, 'brandMinPartnershipBudget', 0, 1000000000) &&
+        isNumberOpt(data, 'academyCertMinMinutes', 1, 600) &&
+        isNumberOpt(data, 'supportSlaHours', 1, 720) &&
+        (!('regionalProgressionLevels' in data) || (data.regionalProgressionLevels is list && data.regionalProgressionLevels.size() <= 12)) &&
+        isBoolOpt(data, 'observatoryPublicEnabled') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data, requestId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'planId', 'planName', 'amount',
+          'currencySymbol', 'networkName', 'networkType', 'senderPhone',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'planId', 'planName',
+          'purchaseType', 'trackId', 'trackTitle',
+          'amount', 'declaredAmount', 'currencyName', 'currencySymbol', 'billingCycle',
+          'networkId', 'networkName', 'networkType', 'recipientNumber',
+          'senderPhone', 'referenceCode', 'normalizedRef', 'screenshotPreview', 'screenshotName',
+          'videoPoster', 'videoName', 'videoDurationSec', 'videoLocalKey',
+          'videoUrl', 'userNote', 'status', 'adminNote', 'infoRequestNote',
+          'escalationNote', 'rejectionReason', 'reviewedBy', 'reviewedByEmail',
+          'verifiedIndependent', 'expiresAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == requestId && isValidId(data.id) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
+        isStringOpt(data, 'userName', 100) &&
+        data.planId is string && isValidId(data.planId) &&
+        data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 80 &&
+        (!('purchaseType' in data) || data.purchaseType in ['subscription', 'track_purchase']) &&
+        isStringOpt(data, 'trackId', 128) &&
+        isStringOpt(data, 'trackTitle', 120) &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        isNumberOpt(data, 'declaredAmount', 0, 100000000) &&
+        isStringOpt(data, 'currencyName', 60) &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 16 &&
+        (!('billingCycle' in data) || data.billingCycle in ['monthly', 'yearly', 'once']) &&
+        isStringOpt(data, 'networkId', 128) &&
+        data.networkName is string && data.networkName.size() >= 1 && data.networkName.size() <= 80 &&
+        data.networkType in ['mobile', 'bank'] &&
+        isStringOpt(data, 'recipientNumber', 120) &&
+        data.senderPhone is string && data.senderPhone.size() <= 80 &&
+        isStringOpt(data, 'referenceCode', 80) &&
+        isStringOpt(data, 'normalizedRef', 80) &&
+        isStringOpt(data, 'screenshotPreview', 180000) &&
+        isStringOpt(data, 'screenshotName', 160) &&
+        isStringOpt(data, 'videoPoster', 120000) &&
+        isStringOpt(data, 'videoName', 160) &&
+        isNumberOpt(data, 'videoDurationSec', 0, 600) &&
+        isStringOpt(data, 'videoLocalKey', 128) &&
+        isStringOpt(data, 'videoUrl', 500) &&
+        isStringOpt(data, 'userNote', 400) &&
+        data.status in ['submitted', 'pending', 'verifying', 'needs_info', 'escalated', 'approved', 'rejected', 'expired'] &&
+        isStringOpt(data, 'adminNote', 500) &&
+        isStringOpt(data, 'infoRequestNote', 500) &&
+        isStringOpt(data, 'escalationNote', 500) &&
+        isStringOpt(data, 'rejectionReason', 500) &&
+        isStringOpt(data, 'reviewedBy', 128) &&
+        isStringOpt(data, 'reviewedByEmail', 180) &&
+        isBoolOpt(data, 'verifiedIndependent') &&
+        isStringOpt(data, 'expiresAt', 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrack(data, trackId) {
+      return data.keys().hasAll([
+          'id', 'title', 'artistName', 'durationSec', 'synthPreset',
+          'playsCount', 'likesCount', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'artistId', 'artistName', 'album', 'releaseType',
+          'price', 'forSale', 'credits', 'galleryImages', 'shortVideos', 'rightsDeclared',
+          'genre', 'durationSec', 'coverUrl', 'coverPreview', 'coverTheme',
+          'localAudioKey', 'audioFileName', 'lyrics', 'isBoosted',
+          'isMonetized', 'monetizationNote', 'reportsCount',
+          'bpm', 'synthPreset', 'playsCount', 'likesCount', 'retentionPct',
+          'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == trackId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isStringOpt(data, 'artistId', 128) &&
+        data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 100 &&
+        isStringOpt(data, 'album', 120) &&
+        (!('releaseType' in data) || data.releaseType in ['single', 'ep', 'album']) &&
+        isNumberOpt(data, 'price', 0, 100000000) &&
+        isBoolOpt(data, 'forSale') &&
+        (!('credits' in data) || (data.credits is map && data.credits.size() <= 10)) &&
+        (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 6)) &&
+        (!('shortVideos' in data) || (data.shortVideos is list && data.shortVideos.size() <= 6)) &&
+        isBoolOpt(data, 'rightsDeclared') &&
+        isStringOpt(data, 'genre', 60) &&
+        data.durationSec is number && data.durationSec >= 10 && data.durationSec <= 7200 &&
+        isStringOpt(data, 'coverUrl', 500) &&
+        isStringOpt(data, 'coverPreview', 160000) &&
+        isStringOpt(data, 'coverTheme', 40) &&
+        isStringOpt(data, 'localAudioKey', 128) &&
+        isStringOpt(data, 'audioFileName', 160) &&
+        isStringOpt(data, 'lyrics', 2000) &&
+        isBoolOpt(data, 'isBoosted') &&
+        isBoolOpt(data, 'isMonetized') &&
+        isStringOpt(data, 'monetizationNote', 300) &&
+        isNumberOpt(data, 'reportsCount', 0, 1000000) &&
+        isNumberOpt(data, 'bpm', 40, 240) &&
+        data.synthPreset in ['afrobeats', 'acoustic', 'rnb', 'electro', 'hiphop', 'jazz', 'podcast'] &&
+        data.playsCount is number && data.playsCount >= 0 && data.playsCount <= 1000000000 &&
+        data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 1000000000 &&
+        isNumberOpt(data, 'retentionPct', 0, 100) &&
+        data.status in ['published', 'draft'] &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlaylist(data, playlistId) {
+      return data.keys().hasAll(['id', 'title', 'ownerUid', 'isPublic', 'trackIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'ownerUid', 'ownerName',
+          'isPublic', 'trackIds', 'coverTheme', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == playlistId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        isStringOpt(data, 'description', 300) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        isStringOpt(data, 'ownerName', 100) &&
+        data.isPublic is bool &&
+        data.trackIds is list && data.trackIds.size() <= 100 &&
+        (data.trackIds.size() == 0 || (data.trackIds[0] is string && data.trackIds[0].size() <= 128)) &&
+        isStringOpt(data, 'coverTheme', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidArtistComment(data, commentId) {
+      return data.keys().hasAll(['id', 'trackId', 'authorUid', 'authorName', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'trackId', 'trackTitle', 'authorUid', 'authorName', 'content', 'createdAt']) &&
+        data.id is string && data.id == commentId && isValidId(data.id) &&
+        data.trackId is string && isValidId(data.trackId) &&
+        isStringOpt(data, 'trackTitle', 120) &&
+        data.authorUid is string && isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidContentReport(data, reportId) {
+      return data.keys().hasAll(['id', 'targetType', 'targetId', 'reason', 'reporterUid', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'targetType', 'targetId', 'targetTitle', 'targetOwnerUid',
+          'reason', 'details', 'reporterUid', 'reporterEmail',
+          'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == reportId && isValidId(data.id) &&
+        data.targetType in ['track', 'account'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        isStringOpt(data, 'targetTitle', 160) &&
+        isStringOpt(data, 'targetOwnerUid', 128) &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 140 &&
+        isStringOpt(data, 'details', 600) &&
+        data.reporterUid is string && isValidId(data.reporterUid) &&
+        isStringOpt(data, 'reporterEmail', 180) &&
+        data.status in ['pending', 'reviewed', 'resolved', 'dismissed'] &&
+        isStringOpt(data, 'adminNote', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminRecord(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /adminInvites/{emailKey} {
+      allow get: if isSignedIn() && (isAdmin() || (request.auth.token.email is string && request.auth.token.email.lower() == emailKey));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidAdminInvite(incoming(), emailKey) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidAdminInvite(incoming(), emailKey) && incoming().email == existing().email && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /sponsors/{sponsorId} {
+      allow get: if isValidId(sponsorId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(sponsorId) && isValidSponsorAd(incoming(), sponsorId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(sponsorId) && isValidSponsorAd(incoming(), sponsorId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(sponsorId);
+    }
+
+    match /musicStyles/{styleId} {
+      allow get: if isValidId(styleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(styleId) && isValidMusicStyle(incoming(), styleId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(styleId) && isValidMusicStyle(incoming(), styleId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(styleId);
+    }
+
+    match /promoVideos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(videoId) && isValidPromoVideo(incoming(), videoId) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(videoId) &&
+        isValidPromoVideo(incoming(), videoId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['metrics', 'updatedAt']) &&
+            incoming().updatedAt == request.time)
+        );
+      allow delete: if isAdmin() && isValidId(videoId);
+    }
+
+    match /adminMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(messageId) &&
+        isValidAdminMessage(incoming(), messageId) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          (isAdmin() && incoming().senderRole == 'admin') ||
+          (incoming().userId == request.auth.uid && incoming().senderRole == 'user')
+        );
+      allow update: if isSignedIn() && isValidId(messageId) &&
+        isValidAdminMessage(incoming(), messageId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().body == existing().body &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['readByAdmin'])) ||
+          (isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['readByUser']))
+        );
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    match /artistVerifications/{verificationId} {
+      allow get: if isValidId(verificationId) && isSignedIn() && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(verificationId) &&
+        isValidArtistVerification(incoming(), verificationId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().agreedTerms == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(verificationId) &&
+        isValidArtistVerification(incoming(), verificationId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'suspensionReason', 'reviewedBy', 'history', 'updatedAt']));
+      allow delete: if isValidId(verificationId) && (isAdmin() || (isOwner(existing().userId) && existing().status == 'pending'));
+    }
+
+    match /aiAgentLogs/{logId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAiAgentLog(incoming(), logId) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().role in ['listener', 'artist'] && incoming().subscriptionStatus == 'free'));
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().subscriptionStatus == existing().subscriptionStatus &&
+            (!('accountType' in incoming()) || incoming().accountType in ['listener', 'artist', 'producer', 'composer_rights']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'accountType', 'artistName', 'artistBio',
+              'artistBannerUrl', 'publicInfo', 'verificationStatus',
+              'likedTrackIds', 'followedArtistIds', 'downloadedTrackIds', 'recentlyPlayedIds',
+              'country', 'city', 'ageGroup', 'notificationsEnabled', 'dataSaver',
+              'audioQualityPref', 'language', 'uploadsThisMonth', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /subscriptionPlans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(planId) && isValidSubscriptionPlan(incoming(), planId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(planId) && isValidSubscriptionPlan(incoming(), planId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    match /catalogs/{catalogId} {
+      allow get: if isValidId(catalogId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(catalogId) && isValidMusicCatalog(incoming(), catalogId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(catalogId) && isValidMusicCatalog(incoming(), catalogId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(catalogId);
+    }
+
+    match /charts/{chartId} {
+      allow get: if isValidId(chartId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(chartId) && isValidMusicChart(incoming(), chartId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(chartId) && isValidMusicChart(incoming(), chartId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(chartId);
+    }
+
+    match /paymentNetworks/{networkId} {
+      allow get: if isValidId(networkId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(networkId) && isValidPaymentNetwork(incoming(), networkId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(networkId) && isValidPaymentNetwork(incoming(), networkId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(networkId);
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(configId) && configId in ['payments', 'heroBanner', 'branding', 'aiAutopilot', 'commerce', 'orgSettings'] && isValidAppConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && configId in ['payments', 'heroBanner', 'branding', 'aiAutopilot', 'commerce', 'orgSettings'] && isValidAppConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /paymentRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        isValidPaymentRequest(incoming(), requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status in ['submitted', 'pending'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (('purchaseType' in incoming()) && incoming().purchaseType == 'track_purchase' && 'trackId' in incoming()) ||
+          exists(/databases/$(database)/documents/subscriptionPlans/$(incoming().planId))
+        );
+      allow update: if isSignedIn() && isValidId(requestId) &&
+        isValidPaymentRequest(incoming(), requestId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'adminNote', 'infoRequestNote', 'escalationNote',
+            'rejectionReason', 'reviewedBy', 'reviewedByEmail',
+            'verifiedIndependent', 'expiresAt', 'updatedAt'
+          ])) ||
+          (isOwner(existing().userId) && existing().status in ['submitted', 'pending', 'needs_info'] &&
+            incoming().status in ['submitted', 'pending'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'senderPhone', 'referenceCode', 'normalizedRef',
+              'declaredAmount', 'userNote', 'screenshotPreview', 'screenshotName', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(requestId) && (isAdmin() || (isOwner(existing().userId) && existing().status in ['submitted', 'pending']));
+    }
+
+    match /tracks/{trackId} {
+      allow get: if isValidId(trackId);
+      allow list: if true;
+      allow create: if isSignedIn() && isValidId(trackId) &&
+        isValidTrack(incoming(), trackId) &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(trackId) &&
+        isValidTrack(incoming(), trackId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerUid) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'album', 'releaseType', 'price', 'forSale', 'credits',
+            'galleryImages', 'shortVideos', 'rightsDeclared', 'genre', 'durationSec',
+            'coverUrl', 'coverPreview', 'coverTheme',
+            'localAudioKey', 'audioFileName', 'lyrics', 'bpm', 'synthPreset', 'status', 'updatedAt'
+          ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['playsCount', 'likesCount', 'reportsCount', 'updatedAt']) &&
+            incoming().playsCount >= existing().playsCount &&
+            incoming().playsCount <= existing().playsCount + 1 &&
+            incoming().likesCount >= 0 &&
+            incoming().likesCount <= existing().likesCount + 1)
+        );
+      allow delete: if isValidId(trackId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    match /playlists/{playlistId} {
+      allow get: if isValidId(playlistId) && (existing().isPublic == true || isOwner(existing().ownerUid) || isAdmin());
+      allow list: if existing().isPublic == true || (isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin()));
+      allow create: if isSignedIn() && isValidId(playlistId) &&
+        isValidPlaylist(incoming(), playlistId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(playlistId) &&
+        isValidPlaylist(incoming(), playlistId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().ownerUid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'isPublic', 'trackIds', 'coverTheme', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(playlistId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    match /artistComments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isSignedIn() && isValidId(commentId) &&
+        isValidArtistComment(incoming(), commentId) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(commentId) && (isAdmin() || isOwner(existing().authorUid));
+    }
+
+    match /contentReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (isOwner(existing().reporterUid) || isAdmin());
+      allow list: if isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        isValidContentReport(incoming(), reportId) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reportId) &&
+        isValidContentReport(incoming(), reportId) &&
+        incoming().id == existing().id &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    function isValidSaleLedgerEntry(data, saleId) {
+      return data.keys().hasAll([
+          'id', 'paymentRequestId', 'purchaseType', 'itemTitle', 'buyerUid',
+          'buyerEmail', 'grossAmount', 'currencySymbol', 'sonoraSharePct',
+          'artistSharePct', 'rightsHolderSharePct', 'sonoraAmount', 'artistAmount',
+          'rightsHolderAmount', 'commercialTermsSnapshot', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'paymentRequestId', 'purchaseType', 'itemTitle', 'trackId', 'planId',
+          'buyerUid', 'buyerEmail', 'sellerUid', 'sellerName',
+          'operatorName', 'paymentReference', 'grossAmount', 'processingFeePct',
+          'processingFeeAmount', 'netDistributableAmount', 'currencySymbol',
+          'sonoraSharePct', 'artistSharePct', 'rightsHolderSharePct',
+          'sonoraAmount', 'artistAmount', 'rightsHolderAmount',
+          'settlementStatus', 'commercialTermsSnapshot', 'createdAt'
+        ]) &&
+        data.id == saleId && isValidId(saleId) &&
+        data.paymentRequestId is string && isValidId(data.paymentRequestId) &&
+        data.purchaseType in ['subscription', 'track_purchase'] &&
+        data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 160 &&
+        isStringOpt(data, 'trackId', 128) &&
+        isStringOpt(data, 'planId', 128) &&
+        data.buyerUid is string && isValidId(data.buyerUid) &&
+        data.buyerEmail is string && data.buyerEmail.size() <= 180 &&
+        isStringOpt(data, 'sellerUid', 128) &&
+        isStringOpt(data, 'sellerName', 120) &&
+        isStringOpt(data, 'operatorName', 80) &&
+        isStringOpt(data, 'paymentReference', 80) &&
+        data.grossAmount is number && data.grossAmount >= 0 && data.grossAmount <= 100000000 &&
+        isNumberOpt(data, 'processingFeePct', 0, 30) &&
+        isNumberOpt(data, 'processingFeeAmount', 0, 100000000) &&
+        isNumberOpt(data, 'netDistributableAmount', 0, 100000000) &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 16 &&
+        data.sonoraSharePct is number && data.sonoraSharePct >= 0 && data.sonoraSharePct <= 100 &&
+        data.artistSharePct is number && data.artistSharePct >= 0 && data.artistSharePct <= 100 &&
+        data.rightsHolderSharePct is number && data.rightsHolderSharePct >= 0 && data.rightsHolderSharePct <= 100 &&
+        data.sonoraAmount is number && data.sonoraAmount >= 0 &&
+        data.artistAmount is number && data.artistAmount >= 0 &&
+        data.rightsHolderAmount is number && data.rightsHolderAmount >= 0 &&
+        (!('settlementStatus' in data) || data.settlementStatus in ['available', 'pending_clearance', 'disputed', 'refunded']) &&
+        data.commercialTermsSnapshot is string && data.commercialTermsSnapshot.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPaymentRefLock(data, refKey) {
+      return data.keys().hasAll(['normalizedRef', 'paymentRequestId', 'userId', 'amount', 'createdAt']) &&
+        data.keys().hasOnly(['normalizedRef', 'paymentRequestId', 'userId', 'amount', 'networkName', 'createdAt']) &&
+        data.normalizedRef == refKey &&
+        refKey.size() >= 2 && refKey.size() <= 80 &&
+        refKey.matches('^[A-Z0-9_\\-]+$') &&
+        data.paymentRequestId is string && isValidId(data.paymentRequestId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.amount is number && data.amount >= 0 &&
+        isStringOpt(data, 'networkName', 80) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidArtistPayout(data, payoutId) {
+      return data.keys().hasAll([
+          'id', 'artistUid', 'artistName', 'artistEmail', 'operatorName',
+          'beneficiaryName', 'destinationNumber', 'requestedAmount',
+          'currencySymbol', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'artistUid', 'artistName', 'artistEmail', 'operatorName',
+          'beneficiaryName', 'destinationNumber', 'requestedAmount', 'paidAmount',
+          'currencySymbol', 'status', 'paidDate', 'transactionRef',
+          'proofImagePreview', 'proofFileName', 'artistNote', 'adminNote',
+          'rejectionReason', 'processedByUid', 'processedByEmail', 'estimatedDelay',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == payoutId && isValidId(payoutId) &&
+        data.artistUid is string && isValidId(data.artistUid) &&
+        data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 120 &&
+        data.artistEmail is string && data.artistEmail.size() >= 3 && data.artistEmail.size() <= 180 &&
+        data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 80 &&
+        data.beneficiaryName is string && data.beneficiaryName.size() >= 2 && data.beneficiaryName.size() <= 120 &&
+        data.destinationNumber is string && data.destinationNumber.size() >= 4 && data.destinationNumber.size() <= 120 &&
+        data.requestedAmount is number && data.requestedAmount > 0 && data.requestedAmount <= 100000000 &&
+        isNumberOpt(data, 'paidAmount', 0, 100000000) &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 16 &&
+        data.status in ['requested', 'under_review', 'processing', 'paid', 'rejected', 'cancelled'] &&
+        isStringOpt(data, 'paidDate', 40) &&
+        isStringOpt(data, 'transactionRef', 100) &&
+        isStringOpt(data, 'proofImagePreview', 180000) &&
+        isStringOpt(data, 'proofFileName', 160) &&
+        isStringOpt(data, 'artistNote', 400) &&
+        isStringOpt(data, 'adminNote', 500) &&
+        isStringOpt(data, 'rejectionReason', 500) &&
+        isStringOpt(data, 'processedByUid', 128) &&
+        isStringOpt(data, 'processedByEmail', 180) &&
+        isStringOpt(data, 'estimatedDelay', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinancialDispute(data, disputeId) {
+      return data.keys().hasAll([
+          'id', 'type', 'status', 'amount', 'currencySymbol',
+          'reason', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'type', 'status', 'paymentRequestId', 'saleLedgerId', 'payoutId',
+          'userUid', 'userEmail', 'amount', 'currencySymbol', 'reason',
+          'resolutionNote', 'referenceCode', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == disputeId && isValidId(disputeId) &&
+        data.type in ['refund', 'dispute', 'reconciliation'] &&
+        data.status in ['open', 'investigating', 'resolved', 'refunded', 'rejected'] &&
+        isStringOpt(data, 'paymentRequestId', 128) &&
+        isStringOpt(data, 'saleLedgerId', 128) &&
+        isStringOpt(data, 'payoutId', 128) &&
+        isStringOpt(data, 'userUid', 128) &&
+        isStringOpt(data, 'userEmail', 180) &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 16 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 500 &&
+        isStringOpt(data, 'resolutionNote', 500) &&
+        isStringOpt(data, 'referenceCode', 100) &&
+        data.createdByUid is string && isValidId(data.createdByUid) &&
+        isStringOpt(data, 'createdByEmail', 180) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinancialAuditLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'metadata', 'createdAt'
+        ]) &&
+        data.id == logId && isValidId(logId) &&
+        data.actorUid is string && isValidId(data.actorUid) &&
+        data.actorEmail is string && data.actorEmail.size() <= 180 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+        data.targetType in [
+          'payment', 'payout', 'sale', 'config', 'network', 'dispute', 'admin',
+          'team', 'incident', 'user', 'broadcast', 'agent',
+          'editorial', 'creator_group', 'certification', 'trophy', 'chart', 'ceremony', 'talent',
+          'community', 'festival', 'ambassador', 'collaboration', 'partnership',
+          'academy', 'record', 'challenge', 'support', 'org_settings',
+          'vote_payment', 'trophy_card',
+          'interface_ref', 'brand_asset', 'design_library', 'ui_spec', 'sonora_asset',
+          'admin_publication', 'sponsor_media', 'ai_chat',
+          'live_show', 'live_chat', 'daily_chart'
+        ] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500 &&
+        (!('metadata' in data) || (data.metadata is map && data.metadata.size() <= 12)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdvertiserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'companyName', 'contactName', 'email', 'isVerified', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'companyName', 'contactName', 'email', 'phone', 'sector',
+          'website', 'description', 'logoDataUrl', 'isVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid && isValidId(uid) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        isStringOpt(data, 'phone', 60) &&
+        isStringOpt(data, 'sector', 80) &&
+        isStringOpt(data, 'website', 300) &&
+        isStringOpt(data, 'description', 800) &&
+        isStringOpt(data, 'logoDataUrl', 160000) &&
+        data.isVerified is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdCatalogOffer(data, offerId) {
+      return data.keys().hasAll(['id', 'name', 'format', 'basePrice', 'durationDays', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'format', 'description', 'basePrice', 'durationDays',
+          'cpmRate', 'cpcRate', 'includedPlacements', 'isActive', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.id == offerId && isValidId(offerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.format in ['app_launch_video', 'fullscreen_interstitial', 'home_sponsored', 'sponsored_artist', 'sponsored_album', 'sponsored_video', 'discovery_slot', 'timed_campaign'] &&
+        isStringOpt(data, 'description', 500) &&
+        data.basePrice is number && data.basePrice >= 0 && data.basePrice <= 100000000 &&
+        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 365 &&
+        isNumberOpt(data, 'cpmRate', 0, 1000000) &&
+        isNumberOpt(data, 'cpcRate', 0, 1000000) &&
+        isStringListOpt(data, 'includedPlacements', 12) &&
+        data.isActive is bool &&
+        isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdCampaign(data, campaignId) {
+      return data.keys().hasAll([
+          'id', 'advertiserUid', 'advertiserName', 'advertiserEmail', 'title',
+          'format', 'mediaType', 'status', 'paymentStatus', 'budget', 'spentAmount',
+          'cpmRate', 'cpcRate', 'startDate', 'startTime', 'endDate', 'endTime',
+          'daysOfWeek', 'dailyStartHour', 'dailyEndHour', 'timezone', 'metrics',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'advertiserUid', 'advertiserName', 'advertiserEmail', 'offerId',
+          'title', 'description', 'format', 'ctaLabel', 'targetUrl', 'targetEntityId',
+          'mediaType', 'mediaDataUrl', 'videoLocalKey', 'videoUrl', 'status',
+          'paymentStatus', 'paymentSenderPhone', 'paymentReference', 'paymentProofPreview',
+          'budget', 'quoteAmount', 'spentAmount', 'cpmRate', 'cpcRate', 'impressionsLimit',
+          'startDate', 'startTime', 'endDate', 'endTime', 'daysOfWeek',
+          'dailyStartHour', 'dailyEndHour', 'timezone', 'sortOrder', 'skipAfterSec',
+          'displayDurationSec', 'adminNote', 'rejectionReason',
+          'quoteHistory', 'creativeAssetId', 'placementId', 'campaignHistory',
+          'metrics', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == campaignId && isValidId(campaignId) &&
+        data.advertiserUid is string && isValidId(data.advertiserUid) &&
+        data.advertiserName is string && data.advertiserName.size() <= 120 &&
+        data.advertiserEmail is string && data.advertiserEmail.size() <= 180 &&
+        isStringOpt(data, 'offerId', 128) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isStringOpt(data, 'description', 600) &&
+        data.format in ['app_launch_video', 'fullscreen_interstitial', 'home_sponsored', 'sponsored_artist', 'sponsored_album', 'sponsored_video', 'discovery_slot', 'timed_campaign'] &&
+        isStringOpt(data, 'ctaLabel', 60) &&
+        isStringOpt(data, 'targetUrl', 500) &&
+        isStringOpt(data, 'targetEntityId', 128) &&
+        data.mediaType in ['image', 'video', 'artist', 'album'] &&
+        isStringOpt(data, 'mediaDataUrl', 190000) &&
+        isStringOpt(data, 'videoLocalKey', 128) &&
+        isStringOpt(data, 'videoUrl', 500) &&
+        data.status in ['quote_requested', 'negotiating', 'awaiting_payment', 'pending_approval', 'approved', 'scheduled', 'active', 'paused', 'suspended', 'rejected', 'cancelled', 'completed'] &&
+        data.paymentStatus in ['unpaid', 'pending_verification', 'paid'] &&
+        isStringOpt(data, 'paymentSenderPhone', 80) &&
+        isStringOpt(data, 'paymentReference', 80) &&
+        isStringOpt(data, 'paymentProofPreview', 180000) &&
+        data.budget is number && data.budget >= 0 && data.budget <= 1000000000 &&
+        isNumberOpt(data, 'quoteAmount', 0, 1000000000) &&
+        data.spentAmount is number && data.spentAmount >= 0 && data.spentAmount <= 1000000000 &&
+        data.cpmRate is number && data.cpmRate >= 0 && data.cpmRate <= 10000000 &&
+        data.cpcRate is number && data.cpcRate >= 0 && data.cpcRate <= 10000000 &&
+        isNumberOpt(data, 'impressionsLimit', 0, 100000000) &&
+        data.startDate is string && data.startDate.size() <= 16 &&
+        data.startTime is string && data.startTime.size() <= 8 &&
+        data.endDate is string && data.endDate.size() <= 16 &&
+        data.endTime is string && data.endTime.size() <= 8 &&
+        data.daysOfWeek is list && data.daysOfWeek.size() <= 7 &&
+        data.dailyStartHour is string && data.dailyStartHour.size() <= 8 &&
+        data.dailyEndHour is string && data.dailyEndHour.size() <= 8 &&
+        data.timezone is string && data.timezone.size() <= 64 &&
+        isNumberOpt(data, 'sortOrder', 0, 10000) &&
+        isNumberOpt(data, 'skipAfterSec', 0, 60) &&
+        isNumberOpt(data, 'displayDurationSec', 2, 120) &&
+        isStringOpt(data, 'adminNote', 500) &&
+        isStringOpt(data, 'rejectionReason', 400) &&
+        (!('quoteHistory' in data) || (data.quoteHistory is list && data.quoteHistory.size() <= 50)) &&
+        isStringOpt(data, 'creativeAssetId', 128) &&
+        isStringOpt(data, 'placementId', 80) &&
+        (!('campaignHistory' in data) || (data.campaignHistory is list && data.campaignHistory.size() <= 60)) &&
+        data.metrics is map && data.metrics.size() <= 10 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdEvent(data, eventId) {
+      return data.keys().hasAll(['id', 'campaignId', 'type', 'placement', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'campaignId', 'type', 'watchSec', 'placement', 'viewerUid', 'createdAt']) &&
+        data.id == eventId && isValidId(eventId) &&
+        data.campaignId is string && isValidId(data.campaignId) &&
+        data.type in ['impression', 'view', 'complete', 'click', 'conversion'] &&
+        isNumberOpt(data, 'watchSec', 0, 3600) &&
+        data.placement is string && data.placement.size() <= 80 &&
+        isStringOpt(data, 'viewerUid', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    // Immutable financial sales ledger (admin creates on validation; only settlementStatus can change)
+    match /salesLedger/{saleId} {
+      allow get: if isValidId(saleId) && isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid);
+      allow create: if isAdmin() && isValidId(saleId) && isValidSaleLedgerEntry(incoming(), saleId) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(saleId) &&
+        isValidSaleLedgerEntry(incoming(), saleId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['settlementStatus']);
+      allow delete: if false;
+    }
+
+    match /paymentReferences/{refKey} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidPaymentRefLock(incoming(), refKey) &&
+        !exists(/databases/$(database)/documents/paymentReferences/$(refKey)) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /artistPayouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (isAdmin() || existing().artistUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().artistUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(payoutId) &&
+        isValidArtistPayout(incoming(), payoutId) &&
+        incoming().artistUid == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().requestedAmount > 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(payoutId) &&
+        isValidArtistPayout(incoming(), payoutId) &&
+        incoming().id == existing().id &&
+        incoming().artistUid == existing().artistUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && (
+            incoming().status != 'paid' || (
+              ('paidAmount' in incoming()) && incoming().paidAmount is number && incoming().paidAmount > 0 &&
+              ('paidDate' in incoming()) && incoming().paidDate is string && incoming().paidDate.size() >= 6 &&
+              incoming().beneficiaryName.size() >= 2 &&
+              incoming().destinationNumber.size() >= 4 &&
+              ('transactionRef' in incoming()) && incoming().transactionRef is string && incoming().transactionRef.size() >= 3 &&
+              ('proofImagePreview' in incoming()) && incoming().proofImagePreview is string && incoming().proofImagePreview.size() >= 20
+            )
+          )) ||
+          (isOwner(existing().artistUid) && existing().status == 'requested' && incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /financialDisputes/{disputeId} {
+      allow get: if isValidId(disputeId) && isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(disputeId) &&
+        isValidFinancialDispute(incoming(), disputeId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(disputeId) &&
+        isValidFinancialDispute(incoming(), disputeId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /financialAuditLogs/{logId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) &&
+        isValidFinancialAuditLog(incoming(), logId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /advertiserProfiles/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(uid) && isOwner(uid) &&
+        isValidAdvertiserProfile(incoming(), uid) &&
+        (isAdmin() || incoming().isVerified == false) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(uid) &&
+        isValidAdvertiserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(uid) && incoming().isVerified == existing().isVerified));
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /adCatalogOffers/{offerId} {
+      allow get: if isValidId(offerId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(offerId) && isValidAdCatalogOffer(incoming(), offerId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(offerId) && isValidAdCatalogOffer(incoming(), offerId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(offerId);
+    }
+
+    match /adCampaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && (
+        (existing().paymentStatus == 'paid' && existing().status in ['approved', 'scheduled', 'active']) ||
+        (isSignedIn() && (existing().advertiserUid == request.auth.uid || isAdmin()))
+      );
+      allow list: if (existing().paymentStatus == 'paid' && existing().status in ['approved', 'scheduled', 'active']) ||
+        (isSignedIn() && (existing().advertiserUid == request.auth.uid || isAdmin()));
+      allow create: if isSignedIn() && isValidId(campaignId) &&
+        isValidAdCampaign(incoming(), campaignId) &&
+        incoming().advertiserUid == request.auth.uid &&
+        (isAdmin() || (
+          incoming().paymentStatus == 'unpaid' &&
+          incoming().spentAmount == 0 &&
+          incoming().status in ['quote_requested', 'pending_approval']
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(campaignId) &&
+        isValidAdCampaign(incoming(), campaignId) &&
+        incoming().id == existing().id &&
+        incoming().advertiserUid == existing().advertiserUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().advertiserUid) &&
+            incoming().paymentStatus != 'paid' &&
+            incoming().spentAmount == existing().spentAmount &&
+            incoming().status in ['quote_requested', 'negotiating', 'awaiting_payment', 'pending_approval', 'paused', 'cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'ctaLabel', 'targetUrl', 'targetEntityId',
+              'mediaType', 'mediaDataUrl', 'videoLocalKey', 'videoUrl',
+              'paymentStatus', 'paymentSenderPhone', 'paymentReference', 'paymentProofPreview',
+              'quoteHistory', 'status', 'startDate', 'startTime', 'endDate', 'endTime',
+              'daysOfWeek', 'dailyStartHour', 'dailyEndHour', 'timezone', 'budget', 'impressionsLimit',
+              'updatedAt'
+            ])
+          ) ||
+          (existing().paymentStatus == 'paid' &&
+            existing().status in ['approved', 'scheduled', 'active'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['metrics', 'spentAmount', 'updatedAt']) &&
+            incoming().spentAmount >= existing().spentAmount &&
+            incoming().spentAmount <= existing().budget + 1000
+          )
+        );
+      allow delete: if isAdmin() && isValidId(campaignId);
+    }
+
+    match /adEvents/{eventId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(eventId) && isValidAdEvent(incoming(), eventId) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    function isValidAdminTeamGroup(data, groupId) {
+      return data.keys().hasAll([
+          'id', 'name', 'rolePreset', 'permissions', 'memberEmails',
+          'isActive', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'rolePreset', 'permissions', 'memberEmails',
+          'isActive', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == groupId && isValidId(groupId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        isStringOpt(data, 'description', 400) &&
+        data.rolePreset in ['super_admin', 'finance_agent', 'support_moderator'] &&
+        data.permissions is list && data.permissions.size() <= 16 &&
+        data.memberEmails is list && data.memberEmails.size() <= 100 &&
+        data.isActive is bool &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOperationalIncident(data, incidentId) {
+      return data.keys().hasAll([
+          'id', 'category', 'severity', 'status', 'title', 'description',
+          'history', 'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'category', 'severity', 'status', 'title', 'description',
+          'assigneeEmail', 'userEmail', 'relatedEntityId', 'resolutionNote',
+          'history', 'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == incidentId && isValidId(incidentId) &&
+        data.category in [
+          'payment_missing', 'bad_reference', 'duplicate_payment', 'download_failed',
+          'subscription_not_activated', 'payout_delayed', 'ad_not_delivered',
+          'claim', 'refund', 'other'
+        ] &&
+        data.severity in ['low', 'medium', 'high', 'critical'] &&
+        data.status in ['open', 'assigned', 'investigating', 'escalated', 'resolved', 'closed'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 1000 &&
+        isStringOpt(data, 'assigneeEmail', 180) &&
+        isStringOpt(data, 'userEmail', 180) &&
+        isStringOpt(data, 'relatedEntityId', 128) &&
+        isStringOpt(data, 'resolutionNote', 600) &&
+        data.history is list && data.history.size() <= 50 &&
+        data.createdByUid is string && isValidId(data.createdByUid) &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBroadcastAnnouncement(data, announcementId) {
+      return data.keys().hasAll([
+          'id', 'title', 'body', 'audience', 'status', 'recipientCount',
+          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'body', 'audience', 'attachmentLabel', 'attachmentUrl',
+          'scheduledFor', 'status', 'recipientCount', 'createdByUid', 'createdByEmail',
+          'sentAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == announcementId && isValidId(announcementId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 1500 &&
+        data.audience in ['all', 'listeners', 'artists', 'advertisers', 'partners'] &&
+        isStringOpt(data, 'attachmentLabel', 120) &&
+        isStringOpt(data, 'attachmentUrl', 500) &&
+        isStringOpt(data, 'scheduledFor', 64) &&
+        data.status in ['scheduled', 'sent', 'cancelled'] &&
+        data.recipientCount is number && data.recipientCount >= 0 && data.recipientCount <= 10000000 &&
+        data.createdByUid is string && isValidId(data.createdByUid) &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        isStringOpt(data, 'sentAt', 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserModerationLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'targetUid', 'targetEmail', 'action', 'reason',
+          'actorUid', 'actorEmail', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'targetUid', 'targetEmail', 'action', 'reason',
+          'actorUid', 'actorEmail', 'createdAt'
+        ]) &&
+        data.id == logId && isValidId(logId) &&
+        data.targetUid is string && isValidId(data.targetUid) &&
+        data.targetEmail is string && data.targetEmail.size() <= 180 &&
+        data.action in ['suspend', 'block', 'restore', 'review'] &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 500 &&
+        data.actorUid is string && isValidId(data.actorUid) &&
+        data.actorEmail is string && data.actorEmail.size() <= 180 &&
+        data.createdAt is timestamp;
+    }
+
+    match /teamGroups/{groupId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(groupId) &&
+        isValidAdminTeamGroup(incoming(), groupId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(groupId) &&
+        isValidAdminTeamGroup(incoming(), groupId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(groupId);
+    }
+
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(incidentId) &&
+        isValidOperationalIncident(incoming(), incidentId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(incidentId) &&
+        isValidOperationalIncident(incoming(), incidentId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (isAdmin() || (isSignedIn() && existing().status == 'sent'));
+      allow list: if isAdmin() || (isSignedIn() && existing().status == 'sent');
+      allow create: if isAdmin() && isValidId(announcementId) &&
+        isValidBroadcastAnnouncement(incoming(), announcementId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(announcementId) &&
+        isValidBroadcastAnnouncement(incoming(), announcementId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /moderationLogs/{logId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) &&
+        isValidUserModerationLog(incoming(), logId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    function isValidEditorialFeature(data, featureId) {
+      return data.keys().hasAll([
+          'id', 'kind', 'title', 'description', 'targetType', 'sortOrder', 'isActive', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'kind', 'title', 'description', 'targetType', 'targetId', 'targetLabel',
+          'imageUrl', 'startDate', 'endDate', 'sortOrder', 'isActive', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == featureId && isValidId(featureId) &&
+        data.kind in ['editorial', 'featured_creator', 'thematic_collection', 'discovery_week', 'new_talent'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() <= 800 &&
+        data.targetType in ['video', 'track', 'creator'] &&
+        isStringOpt(data, 'targetId', 128) &&
+        isStringOpt(data, 'targetLabel', 140) &&
+        isStringOpt(data, 'imageUrl', 500) &&
+        isStringOpt(data, 'startDate', 32) &&
+        isStringOpt(data, 'endDate', 32) &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.isActive is bool &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorGroup(data, groupId) {
+      return data.keys().hasAll([
+          'id', 'name', 'criteriaType', 'criteriaValue', 'memberEmails', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'criteriaType', 'criteriaValue', 'description', 'memberEmails',
+          'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == groupId && isValidId(groupId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.criteriaType in ['category', 'region', 'tier', 'status'] &&
+        data.criteriaValue is string && data.criteriaValue.size() <= 120 &&
+        isStringOpt(data, 'description', 400) &&
+        data.memberEmails is list && data.memberEmails.size() <= 200 &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCertificationType(data, typeId) {
+      return data.keys().hasAll(['id', 'name', 'symbol', 'color', 'criteria', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'symbol', 'color', 'criteria', 'durationDays', 'isActive', 'updatedAt']) &&
+        data.id == typeId && isValidId(typeId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 12 &&
+        data.color is string && data.color.size() <= 24 &&
+        data.criteria is string && data.criteria.size() <= 500 &&
+        isNumberOpt(data, 'durationDays', 1, 3650) &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorCertification(data, certId) {
+      return data.keys().hasAll([
+          'id', 'creatorUid', 'creatorName', 'creatorEmail', 'typeId', 'typeName',
+          'symbol', 'color', 'status', 'reason', 'grantedAt', 'history', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'creatorUid', 'creatorName', 'creatorEmail', 'typeId', 'typeName',
+          'symbol', 'color', 'status', 'reason', 'grantedAt', 'expiresAt', 'history', 'updatedAt'
+        ]) &&
+        data.id == certId && isValidId(certId) &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.creatorEmail is string && data.creatorEmail.size() <= 180 &&
+        data.typeId is string && isValidId(data.typeId) &&
+        data.typeName is string && data.typeName.size() <= 100 &&
+        data.symbol is string && data.symbol.size() <= 12 &&
+        data.color is string && data.color.size() <= 24 &&
+        data.status in ['active', 'expired', 'revoked'] &&
+        data.reason is string && data.reason.size() <= 400 &&
+        data.grantedAt is string && data.grantedAt.size() <= 48 &&
+        isStringOpt(data, 'expiresAt', 48) &&
+        data.history is list && data.history.size() <= 50 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrophyTemplate(data, trophyId) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'category', 'criteria', 'iconStyle', 'accentColor', 'isActive', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'category', 'criteria', 'iconStyle', 'accentColor',
+          'imageUrl', 'customImageDataUrl', 'validityPeriod', 'maxWinners', 'rewardValueLabel', 'isActive', 'updatedAt'
+        ]) &&
+        data.id == trophyId && isValidId(trophyId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.category is string && data.category.size() <= 80 &&
+        data.criteria is string && data.criteria.size() <= 500 &&
+        data.iconStyle in ['crown', 'trophy', 'star', 'flame', 'globe', 'award', 'sparkles', 'heart'] &&
+        data.accentColor is string && data.accentColor.size() <= 24 &&
+        isStringOpt(data, 'imageUrl', 500) &&
+        isStringOpt(data, 'customImageDataUrl', 200000) &&
+        isStringOpt(data, 'validityPeriod', 80) &&
+        isNumberOpt(data, 'maxWinners', 1, 1000) &&
+        isStringOpt(data, 'rewardValueLabel', 160) &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorTrophyAward(data, awardId) {
+      return data.keys().hasAll([
+          'id', 'trophyId', 'trophyName', 'category', 'iconStyle', 'accentColor',
+          'creatorUid', 'creatorName', 'creatorEmail', 'reason', 'awardedByEmail', 'awardedAt', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'trophyId', 'trophyName', 'category', 'iconStyle', 'accentColor', 'rewardValueLabel',
+          'customImageDataUrl', 'catalogCardDataUrl',
+          'creatorUid', 'creatorName', 'creatorEmail', 'ceremonyId', 'reason',
+          'awardedByEmail', 'awardedAt', 'createdAt'
+        ]) &&
+        data.id == awardId && isValidId(awardId) &&
+        data.trophyId is string && isValidId(data.trophyId) &&
+        data.trophyName is string && data.trophyName.size() <= 120 &&
+        data.category is string && data.category.size() <= 80 &&
+        data.iconStyle in ['crown', 'trophy', 'star', 'flame', 'globe', 'award', 'sparkles', 'heart'] &&
+        data.accentColor is string && data.accentColor.size() <= 24 &&
+        isStringOpt(data, 'rewardValueLabel', 160) &&
+        isStringOpt(data, 'customImageDataUrl', 200000) &&
+        isStringOpt(data, 'catalogCardDataUrl', 250000) &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.creatorEmail is string && data.creatorEmail.size() <= 180 &&
+        isStringOpt(data, 'ceremonyId', 128) &&
+        data.reason is string && data.reason.size() <= 400 &&
+        data.awardedByEmail is string && data.awardedByEmail.size() <= 180 &&
+        data.awardedAt is string && data.awardedAt.size() <= 48 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSocialChart(data, chartId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'scopeLevel', 'territoryLabel', 'periodLabel', 'status', 'entries', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'scopeLevel', 'territoryLabel', 'periodLabel',
+          'status', 'validatedByEmail', 'entries', 'updatedAt'
+        ]) &&
+        data.id == chartId && isValidId(chartId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.category in [
+          'best_creator', 'comedy', 'education', 'culture', 'sports', 'music',
+          'entertainment', 'best_new_creator', 'creator_of_year', 'audience_prize'
+        ] &&
+        data.scopeLevel in ['city', 'department', 'region', 'national', 'african_continental', 'international'] &&
+        data.territoryLabel is string && data.territoryLabel.size() <= 100 &&
+        data.periodLabel is string && data.periodLabel.size() <= 80 &&
+        data.status in ['draft_proposal', 'published'] &&
+        isStringOpt(data, 'validatedByEmail', 180) &&
+        data.entries is list && data.entries.size() <= 50 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAwardCeremony(data, ceremonyId) {
+      return data.keys().hasAll([
+          'id', 'title', 'periodicity', 'editionLabel', 'description', 'rules',
+          'categories', 'responsibles', 'nominationStart', 'votingStart', 'votingEnd',
+          'ceremonyDate', 'status', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'periodicity', 'editionLabel', 'description', 'rules',
+          'categories', 'responsibles', 'nominationStart', 'votingStart', 'votingEnd',
+          'ceremonyDate', 'status', 'voteMode', 'voteFee', 'allowedNetworkIds',
+          'platformSharePct', 'top5SharesPct', 'roundNumber', 'publicAnnouncement',
+          'publishedForShare', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == ceremonyId && isValidId(ceremonyId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.periodicity in ['monthly', 'quarterly', 'annual'] &&
+        data.editionLabel is string && data.editionLabel.size() <= 80 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.rules is string && data.rules.size() <= 1500 &&
+        data.categories is list && data.categories.size() <= 20 &&
+        data.responsibles is list && data.responsibles.size() <= 20 &&
+        data.nominationStart is string && data.nominationStart.size() <= 32 &&
+        data.votingStart is string && data.votingStart.size() <= 32 &&
+        data.votingEnd is string && data.votingEnd.size() <= 32 &&
+        data.ceremonyDate is string && data.ceremonyDate.size() <= 32 &&
+        data.status in ['draft', 'nominations', 'voting', 'deliberation', 'completed'] &&
+        (!('voteMode' in data) || data.voteMode in ['free', 'paid']) &&
+        isNumberOpt(data, 'voteFee', 0, 10000000) &&
+        (!('allowedNetworkIds' in data) || (data.allowedNetworkIds is list && data.allowedNetworkIds.size() <= 20)) &&
+        isNumberOpt(data, 'platformSharePct', 0, 100) &&
+        (!('top5SharesPct' in data) || (data.top5SharesPct is list && data.top5SharesPct.size() <= 10)) &&
+        isNumberOpt(data, 'roundNumber', 1, 1000) &&
+        isStringOpt(data, 'publicAnnouncement', 2000) &&
+        isBoolOpt(data, 'publishedForShare') &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAwardNominee(data, nomineeId) {
+      return data.keys().hasAll([
+          'id', 'ceremonyId', 'category', 'creatorUid', 'creatorName', 'workTitle',
+          'viewsSnapshot', 'likesSnapshot', 'publicVotes', 'isWinner', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ceremonyId', 'category', 'creatorUid', 'creatorName', 'creatorPhoto',
+          'workTitle', 'workId', 'viewsSnapshot', 'likesSnapshot', 'publicVotes',
+          'paidVotesCount', 'juryScore', 'juryVerdictNote', 'finalRank',
+          'estimatedRewardAmount', 'isWinner', 'trophyAwarded', 'updatedAt'
+        ]) &&
+        data.id == nomineeId && isValidId(nomineeId) &&
+        data.ceremonyId is string && isValidId(data.ceremonyId) &&
+        data.category is string && data.category.size() <= 120 &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        isStringOpt(data, 'creatorPhoto', 500) &&
+        data.workTitle is string && data.workTitle.size() <= 140 &&
+        isStringOpt(data, 'workId', 128) &&
+        data.viewsSnapshot is number && data.viewsSnapshot >= 0 &&
+        data.likesSnapshot is number && data.likesSnapshot >= 0 &&
+        data.publicVotes is number && data.publicVotes >= 0 && data.publicVotes <= 100000000 &&
+        isNumberOpt(data, 'paidVotesCount', 0, 100000000) &&
+        isNumberOpt(data, 'juryScore', 0, 100) &&
+        isStringOpt(data, 'juryVerdictNote', 400) &&
+        isNumberOpt(data, 'finalRank', 1, 1000) &&
+        isNumberOpt(data, 'estimatedRewardAmount', 0, 1000000000) &&
+        data.isWinner is bool &&
+        isBoolOpt(data, 'trophyAwarded') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAwardVote(data, voteId) {
+      return data.keys().hasAll(['id', 'ceremonyId', 'category', 'nomineeId', 'voterUid', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ceremonyId', 'category', 'nomineeId', 'voterUid', 'createdAt']) &&
+        data.id == voteId && isValidId(voteId) &&
+        data.ceremonyId is string && isValidId(data.ceremonyId) &&
+        data.category is string && data.category.size() <= 120 &&
+        data.nomineeId is string && isValidId(data.nomineeId) &&
+        data.voterUid is string && isValidId(data.voterUid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNewTalentPick(data, pickId) {
+      return data.keys().hasAll([
+          'id', 'creatorUid', 'creatorName', 'creatorEmail', 'reason', 'badgeLabel',
+          'status', 'addedByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'creatorUid', 'creatorName', 'creatorEmail', 'trackTitle', 'reason',
+          'badgeLabel', 'status', 'promoExpiresAt', 'addedByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == pickId && isValidId(pickId) &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.creatorEmail is string && data.creatorEmail.size() <= 180 &&
+        isStringOpt(data, 'trackTitle', 140) &&
+        data.reason is string && data.reason.size() <= 500 &&
+        data.badgeLabel is string && data.badgeLabel.size() <= 60 &&
+        data.status in ['spotted', 'invited', 'promoted'] &&
+        isStringOpt(data, 'promoExpiresAt', 48) &&
+        data.addedByEmail is string && data.addedByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /editorialFeatures/{featureId} {
+      allow get: if isValidId(featureId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(featureId) &&
+        isValidEditorialFeature(incoming(), featureId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(featureId);
+    }
+
+    match /creatorGroups/{groupId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(groupId) &&
+        isValidCreatorGroup(incoming(), groupId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(groupId);
+    }
+
+    match /certificationTypes/{typeId} {
+      allow get: if isValidId(typeId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(typeId) &&
+        isValidCertificationType(incoming(), typeId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(typeId);
+    }
+
+    match /creatorCertifications/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(certId) &&
+        isValidCreatorCertification(incoming(), certId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /trophies/{trophyId} {
+      allow get: if isValidId(trophyId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(trophyId) &&
+        isValidTrophyTemplate(incoming(), trophyId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(trophyId);
+    }
+
+    match /creatorTrophies/{awardId} {
+      allow get: if isValidId(awardId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(awardId) &&
+        isValidCreatorTrophyAward(incoming(), awardId) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(awardId) && isValidCreatorTrophyAward(incoming(), awardId);
+      allow delete: if false;
+    }
+
+    match /socialCharts/{chartId} {
+      allow get: if isValidId(chartId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create, update: if isAdmin() && isValidId(chartId) &&
+        isValidSocialChart(incoming(), chartId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(chartId);
+    }
+
+    match /awardCeremonies/{ceremonyId} {
+      allow get: if isValidId(ceremonyId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(ceremonyId) &&
+        isValidAwardCeremony(incoming(), ceremonyId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(ceremonyId);
+    }
+
+    match /awardNominees/{nomineeId} {
+      allow get: if isValidId(nomineeId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(nomineeId) &&
+        isValidAwardNominee(incoming(), nomineeId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(nomineeId) &&
+        isValidAwardNominee(incoming(), nomineeId) &&
+        incoming().id == existing().id &&
+        incoming().ceremonyId == existing().ceremonyId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isSignedIn() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['publicVotes', 'updatedAt']) &&
+            incoming().publicVotes == existing().publicVotes + 1)
+        );
+      allow delete: if isAdmin() && isValidId(nomineeId);
+    }
+
+    match /awardVotes/{voteId} {
+      allow get: if isValidId(voteId) && isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().voterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(voteId) &&
+        isValidAwardVote(incoming(), voteId) &&
+        incoming().voterUid == request.auth.uid &&
+        !exists(/databases/$(database)/documents/awardVotes/$(voteId)) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    function isValidAwardVotePayment(data, paymentId) {
+      return data.keys().hasAll([
+          'id', 'ceremonyId', 'category', 'nomineeId', 'nomineeName',
+          'voterUid', 'voterEmail', 'voterName', 'votesCount',
+          'unitFee', 'expectedAmount', 'declaredAmount',
+          'networkId', 'networkName', 'recipientNumber', 'senderPhone',
+          'referenceCode', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ceremonyId', 'category', 'nomineeId', 'nomineeName',
+          'voterUid', 'voterEmail', 'voterName', 'votesCount',
+          'unitFee', 'expectedAmount', 'declaredAmount',
+          'networkId', 'networkName', 'recipientNumber', 'senderPhone',
+          'referenceCode', 'screenshotPreview', 'status', 'adminNote',
+          'reviewedByEmail', 'reviewedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == paymentId && isValidId(paymentId) &&
+        data.ceremonyId is string && isValidId(data.ceremonyId) &&
+        data.category is string && data.category.size() <= 120 &&
+        data.nomineeId is string && isValidId(data.nomineeId) &&
+        data.nomineeName is string && data.nomineeName.size() <= 120 &&
+        data.voterUid is string && isValidId(data.voterUid) &&
+        data.voterEmail is string && data.voterEmail.size() <= 180 &&
+        data.voterName is string && data.voterName.size() <= 120 &&
+        data.votesCount is number && data.votesCount >= 1 && data.votesCount <= 10000 &&
+        data.unitFee is number && data.unitFee >= 0 && data.unitFee <= 10000000 &&
+        data.expectedAmount is number && data.expectedAmount >= 0 && data.expectedAmount <= 1000000000 &&
+        data.declaredAmount is number && data.declaredAmount >= 0 && data.declaredAmount <= 1000000000 &&
+        data.networkId is string && data.networkId.size() <= 128 &&
+        data.networkName is string && data.networkName.size() <= 80 &&
+        data.recipientNumber is string && data.recipientNumber.size() <= 60 &&
+        data.senderPhone is string && data.senderPhone.size() <= 60 &&
+        data.referenceCode is string && data.referenceCode.size() >= 2 && data.referenceCode.size() <= 120 &&
+        isStringOpt(data, 'screenshotPreview', 200000) &&
+        data.status in ['submitted', 'approved', 'rejected'] &&
+        isStringOpt(data, 'adminNote', 500) &&
+        isStringOpt(data, 'reviewedByEmail', 180) &&
+        isStringOpt(data, 'reviewedAt', 48) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /awardVotePayments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(paymentId) &&
+        isValidAwardVotePayment(incoming(), paymentId) &&
+        incoming().voterUid == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(paymentId) &&
+        isValidAwardVotePayment(incoming(), paymentId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /newTalentPicks/{pickId} {
+      allow get: if isValidId(pickId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(pickId) &&
+        isValidNewTalentPick(incoming(), pickId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(pickId);
+    }
+
+    /* ---------- 12 ORGANISATIONS SUPPLÉMENTAIRES PRIORITAIRES (13–24) ---------- */
+
+    function isValidCommunity(data, communityId) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'category', 'territory', 'visibility',
+          'creatorUid', 'creatorName', 'managerUids', 'memberUids', 'pendingMemberUids',
+          'loyalBadgeLabel', 'events', 'isActive', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'category', 'territory', 'visibility',
+          'creatorUid', 'creatorName', 'managerUids', 'memberUids', 'pendingMemberUids',
+          'loyalBadgeLabel', 'events', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == communityId && isValidId(communityId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 800 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.territory is string && data.territory.size() <= 100 &&
+        data.visibility in ['public', 'private'] &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.managerUids is list && data.managerUids.size() <= 30 &&
+        data.memberUids is list && data.memberUids.size() <= 500 &&
+        data.pendingMemberUids is list && data.pendingMemberUids.size() <= 200 &&
+        data.loyalBadgeLabel is string && data.loyalBadgeLabel.size() <= 60 &&
+        data.events is list && data.events.size() <= 50 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data, postId) {
+      return data.keys().hasAll([
+          'id', 'communityId', 'authorUid', 'authorName', 'body', 'membersOnly', 'likesCount', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'communityId', 'authorUid', 'authorName', 'body', 'membersOnly',
+          'isLoyalHighlight', 'likesCount', 'createdAt'
+        ]) &&
+        data.id == postId && isValidId(postId) &&
+        data.communityId is string && isValidId(data.communityId) &&
+        data.authorUid is string && isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+        data.membersOnly is bool &&
+        isBoolOpt(data, 'isLoyalHighlight') &&
+        data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCreatorFestival(data, festivalId) {
+      return data.keys().hasAll([
+          'id', 'title', 'scope', 'territoryLabel', 'editionLabel', 'description',
+          'startDate', 'endDate', 'locationLabel', 'invitedCreatorNames',
+          'competitions', 'distinctions', 'status', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'scope', 'territoryLabel', 'editionLabel', 'description',
+          'startDate', 'endDate', 'locationLabel', 'invitedCreatorNames',
+          'competitions', 'distinctions', 'status', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.id == festivalId && isValidId(festivalId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.scope in ['regional', 'national', 'african', 'international'] &&
+        data.territoryLabel is string && data.territoryLabel.size() <= 100 &&
+        data.editionLabel is string && data.editionLabel.size() <= 80 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.startDate is string && data.startDate.size() <= 32 &&
+        data.endDate is string && data.endDate.size() <= 32 &&
+        data.locationLabel is string && data.locationLabel.size() <= 120 &&
+        data.invitedCreatorNames is list && data.invitedCreatorNames.size() <= 100 &&
+        data.competitions is list && data.competitions.size() <= 30 &&
+        data.distinctions is list && data.distinctions.size() <= 30 &&
+        data.status in ['upcoming', 'invitations', 'live', 'completed'] &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAmbassador(data, ambassadorId) {
+      return data.keys().hasAll([
+          'id', 'userUid', 'displayName', 'email', 'territory', 'level',
+          'status', 'contractSummary', 'missions', 'verifiedScore', 'campaignReach', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userUid', 'displayName', 'email', 'territory', 'level',
+          'status', 'contractSummary', 'missions', 'verifiedScore', 'rewardsEarnedLabel', 'campaignReach', 'updatedAt'
+        ]) &&
+        data.id == ambassadorId && isValidId(ambassadorId) &&
+        data.userUid is string && isValidId(data.userUid) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() <= 180 &&
+        data.territory is string && data.territory.size() <= 100 &&
+        data.level in ['local', 'national', 'african', 'international'] &&
+        data.status in ['invited', 'active', 'paused', 'revoked'] &&
+        data.contractSummary is string && data.contractSummary.size() <= 1000 &&
+        data.missions is list && data.missions.size() <= 50 &&
+        data.verifiedScore is number && data.verifiedScore >= 0 &&
+        isStringOpt(data, 'rewardsEarnedLabel', 200) &&
+        data.campaignReach is number && data.campaignReach >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCollaboration(data, collabId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'format', 'category',
+          'initiatorUid', 'initiatorName', 'participantUids', 'status', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'format', 'category',
+          'initiatorUid', 'initiatorName', 'targetUid', 'targetName',
+          'participantUids', 'scheduledDate', 'status', 'outcomeNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == collabId && isValidId(collabId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.format in ['joint_video', 'collective_project', 'featuring', 'event'] &&
+        data.category is string && data.category.size() <= 60 &&
+        data.initiatorUid is string && isValidId(data.initiatorUid) &&
+        data.initiatorName is string && data.initiatorName.size() <= 120 &&
+        isStringOpt(data, 'targetUid', 128) &&
+        isStringOpt(data, 'targetName', 120) &&
+        data.participantUids is list && data.participantUids.size() <= 30 &&
+        isStringOpt(data, 'scheduledDate', 32) &&
+        data.status in ['open', 'requested', 'accepted', 'in_progress', 'completed', 'declined'] &&
+        isStringOpt(data, 'outcomeNote', 500) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrandPartnership(data, proposalId) {
+      return data.keys().hasAll([
+          'id', 'brandUid', 'brandName', 'creatorUid', 'creatorName',
+          'offerTitle', 'budgetAmount', 'deliverables', 'status', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'brandUid', 'brandName', 'creatorUid', 'creatorName',
+          'offerTitle', 'budgetAmount', 'deliverables', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == proposalId && isValidId(proposalId) &&
+        data.brandUid is string && isValidId(data.brandUid) &&
+        data.brandName is string && data.brandName.size() <= 120 &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.offerTitle is string && data.offerTitle.size() >= 2 && data.offerTitle.size() <= 140 &&
+        data.budgetAmount is number && data.budgetAmount >= 0 && data.budgetAmount <= 1000000000 &&
+        data.deliverables is string && data.deliverables.size() <= 800 &&
+        data.status in ['pending_admin', 'approved', 'accepted_creator', 'rejected', 'completed'] &&
+        isStringOpt(data, 'adminNote', 500) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyCourse(data, courseId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'level', 'durationMinutes',
+          'keyLessons', 'certificateTitle', 'isPublished', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'level', 'durationMinutes',
+          'videoUrl', 'resourceUrl', 'resourceLabel', 'keyLessons',
+          'certificateTitle', 'isPublished', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.id == courseId && isValidId(courseId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.category in ['publication', 'editing', 'communication', 'community', 'monetization', 'rights'] &&
+        data.level in ['debutant', 'intermediaire', 'avance'] &&
+        data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        isStringOpt(data, 'videoUrl', 500) &&
+        isStringOpt(data, 'resourceUrl', 500) &&
+        isStringOpt(data, 'resourceLabel', 120) &&
+        data.keyLessons is list && data.keyLessons.size() <= 30 &&
+        data.certificateTitle is string && data.certificateTitle.size() <= 120 &&
+        data.isPublished is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyCertificate(data, certId) {
+      return data.keys().hasAll([
+          'id', 'courseId', 'courseTitle', 'certificateTitle', 'userUid', 'userName', 'issuedAt', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'courseId', 'courseTitle', 'certificateTitle', 'userUid', 'userName', 'issuedAt', 'createdAt'
+        ]) &&
+        data.id == certId && isValidId(certId) &&
+        data.courseId is string && isValidId(data.courseId) &&
+        data.courseTitle is string && data.courseTitle.size() <= 140 &&
+        data.certificateTitle is string && data.certificateTitle.size() <= 120 &&
+        data.userUid is string && isValidId(data.userUid) &&
+        data.userName is string && data.userName.size() <= 120 &&
+        data.issuedAt is string && data.issuedAt.size() <= 48 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCreatorRecord(data, recordId) {
+      return data.keys().hasAll([
+          'id', 'type', 'title', 'metricValueLabel', 'creatorUid', 'creatorName',
+          'territory', 'periodLabel', 'evidenceNote', 'status', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'type', 'title', 'metricValueLabel', 'creatorUid', 'creatorName',
+          'territory', 'periodLabel', 'evidenceNote', 'status', 'verifiedByEmail', 'verifiedAt', 'updatedAt'
+        ]) &&
+        data.id == recordId && isValidId(recordId) &&
+        data.type in ['most_watched_month', 'growth_record', 'follower_surge', 'best_collaboration', 'regional_performance', 'popular_streak'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.metricValueLabel is string && data.metricValueLabel.size() <= 80 &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.territory is string && data.territory.size() <= 100 &&
+        data.periodLabel is string && data.periodLabel.size() <= 80 &&
+        data.evidenceNote is string && data.evidenceNote.size() <= 600 &&
+        data.status in ['pending_verification', 'verified', 'rejected'] &&
+        isStringOpt(data, 'verifiedByEmail', 180) &&
+        isStringOpt(data, 'verifiedAt', 48) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorChallenge(data, challengeId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'description', 'rules', 'territory',
+          'startDate', 'endDate', 'allowPublicVote', 'rewardLabel', 'status', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'description', 'rules', 'sponsorName', 'territory',
+          'startDate', 'endDate', 'allowPublicVote', 'rewardLabel', 'status', 'moderationNote',
+          'createdByEmail', 'updatedAt'
+        ]) &&
+        data.id == challengeId && isValidId(challengeId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.rules is string && data.rules.size() <= 1500 &&
+        isStringOpt(data, 'sponsorName', 120) &&
+        data.territory is string && data.territory.size() <= 100 &&
+        data.startDate is string && data.startDate.size() <= 32 &&
+        data.endDate is string && data.endDate.size() <= 32 &&
+        data.allowPublicVote is bool &&
+        data.rewardLabel is string && data.rewardLabel.size() <= 160 &&
+        data.status in ['draft', 'open', 'jury', 'voting', 'completed'] &&
+        isStringOpt(data, 'moderationNote', 400) &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeEntry(data, entryId) {
+      return data.keys().hasAll([
+          'id', 'challengeId', 'creatorUid', 'creatorName', 'workTitle',
+          'moderationStatus', 'isFinalist', 'isWinner', 'publicVotes', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'challengeId', 'creatorUid', 'creatorName', 'workTitle', 'workUrl',
+          'description', 'moderationStatus', 'isFinalist', 'isWinner', 'juryScore',
+          'publicVotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == entryId && isValidId(entryId) &&
+        data.challengeId is string && isValidId(data.challengeId) &&
+        data.creatorUid is string && isValidId(data.creatorUid) &&
+        data.creatorName is string && data.creatorName.size() <= 120 &&
+        data.workTitle is string && data.workTitle.size() >= 2 && data.workTitle.size() <= 140 &&
+        isStringOpt(data, 'workUrl', 500) &&
+        isStringOpt(data, 'description', 600) &&
+        data.moderationStatus in ['pending', 'approved', 'rejected'] &&
+        data.isFinalist is bool &&
+        data.isWinner is bool &&
+        isNumberOpt(data, 'juryScore', 0, 100) &&
+        data.publicVotes is number && data.publicVotes >= 0 && data.publicVotes <= 100000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeVote(data, voteId) {
+      return data.keys().hasAll(['id', 'challengeId', 'entryId', 'voterUid', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'challengeId', 'entryId', 'voterUid', 'createdAt']) &&
+        data.id == voteId && isValidId(voteId) &&
+        data.challengeId is string && isValidId(data.challengeId) &&
+        data.entryId is string && isValidId(data.entryId) &&
+        data.voterUid is string && isValidId(data.voterUid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll([
+          'id', 'userUid', 'userName', 'userEmail', 'category', 'subject',
+          'description', 'priority', 'status', 'replies', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userUid', 'userName', 'userEmail', 'category', 'subject',
+          'description', 'relatedRef', 'priority', 'status', 'assignedEmail',
+          'replies', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == ticketId && isValidId(ticketId) &&
+        data.userUid is string && isValidId(data.userUid) &&
+        data.userName is string && data.userName.size() <= 120 &&
+        data.userEmail is string && data.userEmail.size() <= 180 &&
+        data.category in ['technical', 'claim', 'moderation_appeal', 'subscription', 'payment', 'impersonation', 'abuse'] &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 1500 &&
+        isStringOpt(data, 'relatedRef', 120) &&
+        data.priority in ['normal', 'high', 'urgent'] &&
+        data.status in ['open', 'in_review', 'waiting_user', 'resolved', 'rejected'] &&
+        isStringOpt(data, 'assignedEmail', 180) &&
+        data.replies is list && data.replies.size() <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrgNotification(data, notifId) {
+      return data.keys().hasAll(['id', 'userUid', 'orgKey', 'title', 'body', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userUid', 'orgKey', 'title', 'body', 'isRead', 'createdAt']) &&
+        data.id == notifId && isValidId(notifId) &&
+        data.userUid is string && isValidId(data.userUid) &&
+        data.orgKey in [
+          'communities', 'festivals', 'ambassadors', 'collaborations', 'brands', 'academy',
+          'records', 'regional', 'challenges', 'museum', 'support', 'observatory'
+        ] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    match /communities/{communityId} {
+      allow get: if isValidId(communityId) && (
+        existing().visibility == 'public' ||
+        isAdmin() ||
+        (isSignedIn() && (
+          existing().creatorUid == request.auth.uid ||
+          request.auth.uid in existing().memberUids ||
+          request.auth.uid in existing().managerUids
+        ))
+      );
+      allow list: if existing().visibility == 'public' || isAdmin() || (
+        isSignedIn() && (
+          existing().creatorUid == request.auth.uid ||
+          request.auth.uid in existing().memberUids ||
+          request.auth.uid in existing().managerUids
+        )
+      );
+      allow create: if isSignedIn() && isValidId(communityId) &&
+        isValidCommunity(incoming(), communityId) &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().creatorUid == request.auth.uid);
+      allow update: if isValidId(communityId) && isValidCommunity(incoming(), communityId) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isSignedIn() && (
+            existing().creatorUid == request.auth.uid ||
+            request.auth.uid in existing().managerUids
+          )) ||
+          (isSignedIn() && existing().visibility == 'public' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+          (isSignedIn() && existing().visibility == 'private' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pendingMemberUids', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(communityId);
+    }
+
+    match /communityPosts/{postId} {
+      allow get, list: if existing().membersOnly == false || isAdmin() || isSignedIn();
+      allow create: if isSignedIn() && isValidId(postId) &&
+        isValidCommunityPost(incoming(), postId) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(postId) && isSignedIn() && (
+        isAdmin() ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
+          incoming().likesCount == existing().likesCount + 1)
+      );
+      allow delete: if isValidId(postId) && isSignedIn() && (isAdmin() || existing().authorUid == request.auth.uid);
+    }
+
+    match /festivals/{festivalId} {
+      allow get: if isValidId(festivalId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(festivalId) &&
+        isValidCreatorFestival(incoming(), festivalId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(festivalId);
+    }
+
+    match /ambassadors/{ambassadorId} {
+      allow get: if isValidId(ambassadorId) && isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow create: if isAdmin() && isValidId(ambassadorId) &&
+        isValidAmbassador(incoming(), ambassadorId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ambassadorId) && isValidAmbassador(incoming(), ambassadorId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isSignedIn() && existing().userUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['missions', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(ambassadorId);
+    }
+
+    match /collaborations/{collabId} {
+      allow get: if isValidId(collabId);
+      allow list: if true;
+      allow create: if isSignedIn() && isValidId(collabId) &&
+        isValidCollaboration(incoming(), collabId) &&
+        incoming().initiatorUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(collabId) &&
+        isValidCollaboration(incoming(), collabId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          existing().initiatorUid == request.auth.uid ||
+          existing().targetUid == request.auth.uid ||
+          request.auth.uid in existing().participantUids ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(collabId) && isSignedIn() && (isAdmin() || existing().initiatorUid == request.auth.uid);
+    }
+
+    match /brandPartnerships/{proposalId} {
+      allow get: if isValidId(proposalId) && isSignedIn() && (
+        isAdmin() || existing().brandUid == request.auth.uid || existing().creatorUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().brandUid == request.auth.uid || existing().creatorUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(proposalId) &&
+        isValidBrandPartnership(incoming(), proposalId) &&
+        incoming().brandUid == request.auth.uid &&
+        incoming().status == 'pending_admin' &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(proposalId) &&
+        isValidBrandPartnership(incoming(), proposalId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().creatorUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            incoming().status in ['accepted_creator', 'rejected'])
+        );
+      allow delete: if isAdmin() && isValidId(proposalId);
+    }
+
+    match /academyCourses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create, update: if isAdmin() && isValidId(courseId) &&
+        isValidAcademyCourse(incoming(), courseId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /academyCertificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if true;
+      allow create: if isSignedIn() && isValidId(certId) &&
+        isValidAcademyCertificate(incoming(), certId) &&
+        (isAdmin() || incoming().userUid == request.auth.uid) &&
+        !exists(/databases/$(database)/documents/academyCertificates/$(certId)) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /creatorRecords/{recordId} {
+      allow get: if isValidId(recordId) && (existing().status == 'verified' || isAdmin());
+      allow list: if existing().status == 'verified' || isAdmin();
+      allow create: if isSignedIn() && isValidId(recordId) &&
+        isValidCreatorRecord(incoming(), recordId) &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().creatorUid == request.auth.uid && incoming().status == 'pending_verification'));
+      allow update: if isAdmin() && isValidId(recordId) &&
+        isValidCreatorRecord(incoming(), recordId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /challenges/{challengeId} {
+      allow get: if isValidId(challengeId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(challengeId) &&
+        isValidCreatorChallenge(incoming(), challengeId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(challengeId);
+    }
+
+    match /challengeEntries/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if true;
+      allow create: if isSignedIn() && isValidId(entryId) &&
+        isValidChallengeEntry(incoming(), entryId) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().publicVotes == 0 &&
+        incoming().isFinalist == false &&
+        incoming().isWinner == false &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId) && isValidChallengeEntry(incoming(), entryId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isSignedIn() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['publicVotes', 'updatedAt']) &&
+            incoming().publicVotes == existing().publicVotes + 1)
+        );
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /challengeVotes/{voteId} {
+      allow get: if isValidId(voteId) && isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().voterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(voteId) &&
+        isValidChallengeVote(incoming(), voteId) &&
+        incoming().voterUid == request.auth.uid &&
+        !exists(/databases/$(database)/documents/challengeVotes/$(voteId)) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().userUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) && isValidSupportTicket(incoming(), ticketId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isSignedIn() && existing().userUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['replies', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /orgNotifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow create: if isAdmin() && isValidId(notifId) &&
+        isValidOrgNotification(incoming(), notifId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isSignedIn() && (
+        isAdmin() ||
+        (existing().userUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) &&
+          incoming().isRead is bool)
+      );
+      allow delete: if isValidId(notifId) && isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+    }
+
+    // ---------- SON-INTERFACE-MEDIA-004 : RÉFÉRENCES UI & IDENTITÉ VISUELLE ----------
+
+    function isValidUiSpecPolicy(data, policyId) {
+      return data.keys().hasAll([
+          'id', 'specCode', 'FIXED_LAYOUT', 'NO_AUTONOMOUS_REDESIGN',
+          'COMPONENT_SPEC', 'REFERENCE_IMAGE_REQUIRED', 'RESPONSIVE_LAYOUT',
+          'DESIGN_APPROVAL_REQUIRED', 'NO_UNAPPROVED_COMPONENT_REPLACEMENT',
+          'founderLocked', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'specCode', 'FIXED_LAYOUT', 'NO_AUTONOMOUS_REDESIGN',
+          'COMPONENT_SPEC', 'REFERENCE_IMAGE_REQUIRED', 'RESPONSIVE_LAYOUT',
+          'DESIGN_APPROVAL_REQUIRED', 'NO_UNAPPROVED_COMPONENT_REPLACEMENT',
+          'founderLocked', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.id == policyId && isValidId(policyId) &&
+        data.specCode is string && data.specCode.size() >= 2 && data.specCode.size() <= 60 &&
+        data.FIXED_LAYOUT is bool &&
+        data.NO_AUTONOMOUS_REDESIGN is bool &&
+        data.COMPONENT_SPEC in ['REQUIRED', 'OPTIONAL'] &&
+        data.REFERENCE_IMAGE_REQUIRED is bool &&
+        data.RESPONSIVE_LAYOUT in ['REQUIRED', 'OPTIONAL'] &&
+        data.DESIGN_APPROVAL_REQUIRED is bool &&
+        data.NO_UNAPPROVED_COMPONENT_REPLACEMENT is bool &&
+        data.founderLocked is bool &&
+        data.updatedByEmail is string && data.updatedByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInterfaceReference(data, refId) {
+      return data.keys().hasAll([
+          'id', 'specCode', 'title', 'referencePlatform', 'sonoraInterface',
+          'cahierRef', 'referenceImageDataUrl', 'technicalDescription',
+          'displayDimensions', 'displayRules', 'requiredComponents',
+          'expectedInteractions', 'mobileRules', 'tabletRules', 'desktopRules',
+          'status', 'isLocked', 'version', 'versionHistory', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'specCode', 'title', 'referencePlatform', 'sonoraInterface',
+          'cahierRef', 'referenceImageDataUrl', 'referenceImageName', 'technicalDescription',
+          'displayDimensions', 'displayRules', 'requiredComponents',
+          'expectedInteractions', 'mobileRules', 'tabletRules', 'desktopRules',
+          'status', 'isLocked', 'version', 'founderNote', 'reviewedByEmail',
+          'reviewedAt', 'versionHistory', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.id == refId && isValidId(refId) &&
+        data.specCode is string && data.specCode.size() <= 60 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.referencePlatform is string && data.referencePlatform.size() >= 1 && data.referencePlatform.size() <= 80 &&
+        data.sonoraInterface is string && data.sonoraInterface.size() >= 1 && data.sonoraInterface.size() <= 100 &&
+        data.cahierRef is string && data.cahierRef.size() >= 1 && data.cahierRef.size() <= 80 &&
+        data.referenceImageDataUrl is string && data.referenceImageDataUrl.size() <= 190000 &&
+        isStringOpt(data, 'referenceImageName', 160) &&
+        data.technicalDescription is string && data.technicalDescription.size() <= 2000 &&
+        data.displayDimensions is string && data.displayDimensions.size() <= 600 &&
+        data.displayRules is string && data.displayRules.size() <= 1200 &&
+        data.requiredComponents is list && data.requiredComponents.size() <= 40 &&
+        data.expectedInteractions is string && data.expectedInteractions.size() <= 1500 &&
+        data.mobileRules is string && data.mobileRules.size() <= 800 &&
+        data.tabletRules is string && data.tabletRules.size() <= 800 &&
+        data.desktopRules is string && data.desktopRules.size() <= 800 &&
+        data.status in ['draft', 'pending_approval', 'approved', 'revision_requested', 'rejected'] &&
+        data.isLocked is bool &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        isStringOpt(data, 'founderNote', 1000) &&
+        isStringOpt(data, 'reviewedByEmail', 180) &&
+        isStringOpt(data, 'reviewedAt', 64) &&
+        data.versionHistory is list && data.versionHistory.size() <= 12 &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBrandIdentityAsset(data, assetId) {
+      return data.keys().hasAll([
+          'id', 'title', 'kind', 'conceptDescription', 'brandName',
+          'primaryColor', 'secondaryColor', 'backgroundColor',
+          'previewDataUrl', 'sourceFormat', 'availableFormats',
+          'status', 'isPublishedLive', 'version', 'versionHistory',
+          'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'kind', 'conceptDescription', 'brandName', 'tagline',
+          'primaryColor', 'secondaryColor', 'backgroundColor',
+          'svgMarkup', 'previewDataUrl', 'sourceFormat', 'availableFormats',
+          'status', 'isPublishedLive', 'version', 'founderNote',
+          'reviewedByEmail', 'reviewedAt', 'publishedAt',
+          'versionHistory', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.id == assetId && isValidId(assetId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.kind in [
+          'main_logo', 'brand_symbol', 'horizontal_logo', 'vertical_logo',
+          'light_version', 'dark_version', 'monochrome_version',
+          'android_icon', 'web_favicon', 'small_screen_logo'
+        ] &&
+        data.conceptDescription is string && data.conceptDescription.size() <= 1000 &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60 &&
+        isStringOpt(data, 'tagline', 120) &&
+        data.primaryColor is string && data.primaryColor.size() <= 24 &&
+        data.secondaryColor is string && data.secondaryColor.size() <= 24 &&
+        data.backgroundColor is string && data.backgroundColor.size() <= 24 &&
+        isStringOpt(data, 'svgMarkup', 45000) &&
+        data.previewDataUrl is string && data.previewDataUrl.size() <= 170000 &&
+        data.sourceFormat in ['svg', 'png', 'jpeg'] &&
+        data.availableFormats is list && data.availableFormats.size() >= 1 && data.availableFormats.size() <= 3 &&
+        data.status in [
+          'draft', 'pending_approval', 'approved', 'revision_requested',
+          'rejected', 'final_validated', 'published'
+        ] &&
+        data.isPublishedLive is bool &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        isStringOpt(data, 'founderNote', 1000) &&
+        isStringOpt(data, 'reviewedByEmail', 180) &&
+        isStringOpt(data, 'reviewedAt', 64) &&
+        isStringOpt(data, 'publishedAt', 64) &&
+        data.versionHistory is list && data.versionHistory.size() <= 12 &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDesignLibraryItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'category', 'linkedId', 'title', 'format',
+          'status', 'version', 'tags', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'category', 'linkedId', 'title', 'subtitle',
+          'format', 'previewDataUrl', 'status', 'version',
+          'tags', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.id == itemId && isValidId(itemId) &&
+        data.category in ['interface_reference', 'brand_asset'] &&
+        data.linkedId is string && data.linkedId.size() >= 1 && data.linkedId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isStringOpt(data, 'subtitle', 180) &&
+        data.format in ['svg', 'png', 'jpeg', 'spec'] &&
+        isStringOpt(data, 'previewDataUrl', 190000) &&
+        data.status is string && data.status.size() <= 40 &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        data.tags is list && data.tags.size() <= 12 &&
+        data.updatedByEmail is string && data.updatedByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /uiSpecPolicies/{policyId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(policyId) &&
+        isValidUiSpecPolicy(incoming(), policyId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /interfaceReferences/{refId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(refId) &&
+        isValidInterfaceReference(incoming(), refId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(refId) && existing().isLocked == false;
+    }
+
+    match /brandIdentityAssets/{assetId} {
+      allow get: if isValidId(assetId) && (isAdmin() || existing().isPublishedLive == true);
+      allow list: if isAdmin() || existing().isPublishedLive == true;
+      allow create, update: if isAdmin() && isValidId(assetId) &&
+        isValidBrandIdentityAsset(incoming(), assetId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(assetId) && existing().isPublishedLive == false;
+    }
+
+    match /designLibraryItems/{itemId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(itemId) &&
+        isValidDesignLibraryItem(incoming(), itemId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // ---------- SON-DESIGN-ASSET-004 : ATELIER GRAPHIQUE & BIBLIOTHÈQUE MÉDIAS ----------
+
+    function isValidSonoraAsset(data, assetId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'ownerEmail', 'importedAt',
+          'fileFormat', 'fileSizeBytes', 'version', 'usageRights',
+          'storageRef', 'previewDataUrl', 'status', 'versionHistory', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'editorKind', 'ownerEmail',
+          'importedAt', 'fileFormat', 'fileSizeBytes', 'width', 'height',
+          'version', 'usageRights', 'storageRef', 'localVideoKey',
+          'previewDataUrl', 'designSceneJson', 'scheduledPublishAt',
+          'status', 'versionHistory', 'updatedAt'
+        ]) &&
+        data.id == assetId && isValidId(assetId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        isStringOpt(data, 'description', 1000) &&
+        data.category in [
+          'logo', 'icon', 'photo', 'avatar', 'cover_art', 'poster',
+          'banner', 'ad_creative', 'promo_video', 'sponsor_asset', 'event_asset'
+        ] &&
+        (!('editorKind' in data) || data.editorKind in [
+          'LogoEditor', 'BannerEditor', 'CoverArtEditor', 'ArtistVisualEditor',
+          'ContestPosterEditor', 'EventPosterEditor', 'SponsorVisualEditor',
+          'AppIconEditor', 'AdminInterfaceThemeEditor'
+        ]) &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 180 &&
+        data.importedAt is string && data.importedAt.size() <= 64 &&
+        data.fileFormat is string && data.fileFormat.size() <= 64 &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 250000000 &&
+        isNumberOpt(data, 'width', 1, 10000) &&
+        isNumberOpt(data, 'height', 1, 10000) &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        data.usageRights is string && data.usageRights.size() <= 240 &&
+        data.storageRef is string && data.storageRef.size() <= 300 &&
+        isStringOpt(data, 'localVideoKey', 160) &&
+        data.previewDataUrl is string && data.previewDataUrl.size() <= 190000 &&
+        isStringOpt(data, 'designSceneJson', 90000) &&
+        isStringOpt(data, 'scheduledPublishAt', 64) &&
+        data.status in ['draft', 'pending_approval', 'approved', 'published', 'archived'] &&
+        data.versionHistory is list && data.versionHistory.size() <= 15 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /sonoraAssets/{assetId} {
+      allow get: if isValidId(assetId) && (isAdmin() || existing().status == 'published');
+      allow list: if isAdmin() || existing().status == 'published';
+      allow create, update: if isAdmin() && isValidId(assetId) &&
+        isValidSonoraAsset(incoming(), assetId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(assetId) && existing().status != 'published';
+    }
+
+    // ---------- CATALOGUE IA EN TEMPS RÉEL (ADMIN STRICT) ----------
+
+    function isValidAiCatalogAgent(data, agentId) {
+      return data.keys().hasAll([
+          'id', 'name', 'roleTitle', 'description', 'domain', 'watchedDomains',
+          'directive', 'mode', 'priority', 'enabled', 'autoApply',
+          'version', 'appliedCount', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'roleTitle', 'description', 'domain', 'watchedDomains',
+          'directive', 'mode', 'priority', 'enabled', 'autoApply',
+          'version', 'appliedCount', 'lastSyncAt', 'lastChangeSummary',
+          'lastAppliedByEmail', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.id == agentId && isValidId(agentId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 140 &&
+        data.description is string && data.description.size() <= 600 &&
+        data.domain in ['economy', 'plans', 'ads', 'ui_brand', 'media', 'moderation', 'awards', 'support'] &&
+        data.watchedDomains is list && data.watchedDomains.size() >= 1 && data.watchedDomains.size() <= 8 &&
+        data.watchedDomains[0] is string &&
+        data.directive is string && data.directive.size() >= 4 && data.directive.size() <= 1000 &&
+        data.mode in ['realtime', 'scheduled', 'manual'] &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.enabled is bool &&
+        data.autoApply is bool &&
+        data.version is number && data.version >= 1 && data.version <= 10000 &&
+        data.appliedCount is number && data.appliedCount >= 0 && data.appliedCount <= 1000000 &&
+        isStringOpt(data, 'lastSyncAt', 64) &&
+        isStringOpt(data, 'lastChangeSummary', 500) &&
+        isStringOpt(data, 'lastAppliedByEmail', 180) &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /aiCatalogAgents/{agentId} {
+      allow get: if isAdmin() && isValidId(agentId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(agentId) &&
+        isValidAiCatalogAgent(incoming(), agentId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(agentId) &&
+        isValidAiCatalogAgent(incoming(), agentId) &&
+        incoming().id == existing().id &&
+        incoming().createdByEmail == existing().createdByEmail &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(agentId);
+    }
+
+    // ---------- PARTIE 3 : SON-ADMIN-PUBLICATION-004 ----------
+
+    function isValidAdminPublication(data, pubId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'type', 'category',
+          'mediaAssetIds', 'authorEmail', 'status', 'version', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'type', 'category',
+          'mediaAssetIds', 'previewDataUrl', 'ctaLabel', 'targetUrl',
+          'scheduledFor', 'authorEmail', 'status', 'version',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == pubId && isValidId(pubId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.type in [
+          'official_announcement', 'photo', 'promo_video', 'artist_spotlight',
+          'contest_announcement', 'event', 'important_info',
+          'partner_presentation', 'promo_campaign'
+        ] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.mediaAssetIds is list && data.mediaAssetIds.size() <= 12 &&
+        isStringOpt(data, 'previewDataUrl', 220000) &&
+        isStringOpt(data, 'ctaLabel', 60) &&
+        isStringOpt(data, 'targetUrl', 500) &&
+        isStringOpt(data, 'scheduledFor', 64) &&
+        data.authorEmail is string && data.authorEmail.size() <= 180 &&
+        data.status in ['DRAFT', 'PENDING_APPROVAL', 'SCHEDULED', 'PUBLISHED', 'PAUSED', 'ARCHIVED'] &&
+        data.version is number && data.version >= 1 && data.version <= 10000 &&
+        isStringOpt(data, 'createdAt', 64) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /adminPublications/{pubId} {
+      allow get: if isValidId(pubId) && (existing().status == 'PUBLISHED' || isAdmin());
+      allow list: if isAdmin() || existing().status == 'PUBLISHED';
+      allow create: if isAdmin() && isValidId(pubId) &&
+        isValidAdminPublication(incoming(), pubId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(pubId) &&
+        isValidAdminPublication(incoming(), pubId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(pubId);
+    }
+
+    function isValidSponsorMediaItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'sponsorId', 'sponsorName', 'title', 'mediaKind',
+          'rightsVerified', 'status', 'version', 'versionHistory',
+          'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'sponsorId', 'sponsorName', 'title', 'mediaKind',
+          'assetId', 'previewDataUrl', 'contractRef', 'linkedEventOrCampaign',
+          'usageRightsNote', 'rightsVerified', 'status', 'version',
+          'versionHistory', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.id == itemId && isValidId(itemId) &&
+        data.sponsorId is string && isValidId(data.sponsorId) &&
+        data.sponsorName is string && data.sponsorName.size() >= 1 && data.sponsorName.size() <= 120 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.mediaKind in ['logo', 'image', 'video', 'banner'] &&
+        isStringOpt(data, 'assetId', 128) &&
+        isStringOpt(data, 'previewDataUrl', 220000) &&
+        isStringOpt(data, 'contractRef', 120) &&
+        isStringOpt(data, 'linkedEventOrCampaign', 180) &&
+        isStringOpt(data, 'usageRightsNote', 600) &&
+        data.rightsVerified is bool &&
+        data.status in ['draft', 'pending_approval', 'approved', 'published', 'archived'] &&
+        (data.status != 'published' || data.rightsVerified == true) &&
+        data.version is number && data.version >= 1 && data.version <= 10000 &&
+        data.versionHistory is list && data.versionHistory.size() <= 50 &&
+        data.updatedByEmail is string && data.updatedByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /sponsorMediaItems/{itemId} {
+      allow get: if isValidId(itemId) && (
+        (existing().status == 'published' && existing().rightsVerified == true) || isAdmin()
+      );
+      allow list: if isAdmin() || (existing().status == 'published' && existing().rightsVerified == true);
+      allow create: if isAdmin() && isValidId(itemId) &&
+        isValidSponsorMediaItem(incoming(), itemId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) &&
+        isValidSponsorMediaItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // ---------- ADMIN ↔ AI CATALOG CHAT THREADS (ADMIN STRICT) ----------
+
+    function isValidAiChatThread(data, threadId) {
+      return data.keys().hasAll([
+          'id', 'title', 'mode', 'agentName', 'ownerEmail', 'messages', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'mode', 'agentId', 'agentName', 'ownerEmail', 'messages', 'updatedAt'
+        ]) &&
+        data.id == threadId && isValidId(threadId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.mode in ['single', 'council'] &&
+        isStringOpt(data, 'agentId', 128) &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 120 &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 180 &&
+        data.messages is list && data.messages.size() <= 80 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /aiChatThreads/{threadId} {
+      allow get: if isAdmin() && isValidId(threadId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(threadId) &&
+        isValidAiChatThread(incoming(), threadId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(threadId) &&
+        isValidAiChatThread(incoming(), threadId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(threadId);
+    }
+
+    // ---------- PARTIE 4 : SON-LIVE-PRODUCTION-004 ----------
+
+    function isValidLiveShow(data, showId) {
+      return data.keys().hasAll([
+          'id', 'title', 'theme', 'description', 'streamKind', 'conductor',
+          'presenters', 'speakers', 'guestArtists', 'authorizedAiAgents',
+          'interruptedAiAgents', 'mutedAiAgents', 'chatEnabled', 'chatSuspended',
+          'liveChatBlockedUids', 'status', 'conductorValidated', 'sponsorIds',
+          'volume', 'muted', 'sequences', 'playlistTrackIds', 'musicRights',
+          'previewIssues', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'theme', 'description', 'scheduledFor', 'posterDataUrl',
+          'streamUrl', 'replayUrl', 'streamKind', 'conductor', 'presenters',
+          'speakers', 'guestArtists', 'authorizedAiAgents', 'interruptedAiAgents',
+          'mutedAiAgents', 'chatEnabled', 'chatSuspended', 'liveChatBlockedUids',
+          'status', 'conductorValidated', 'activeSequenceId', 'officialAnnouncement',
+          'sponsorIds', 'volume', 'muted', 'sequences', 'playlistTrackIds',
+          'musicRights', 'previewCheckedAt', 'previewIssues', 'createdByEmail', 'updatedAt'
+        ]) &&
+        data.id == showId && isValidId(showId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.theme is string && data.theme.size() <= 160 &&
+        data.description is string && data.description.size() <= 2000 &&
+        isStringOpt(data, 'scheduledFor', 64) &&
+        isStringOpt(data, 'posterDataUrl', 220000) &&
+        isStringOpt(data, 'streamUrl', 500) &&
+        isStringOpt(data, 'replayUrl', 500) &&
+        data.streamKind in ['none', 'video_hls', 'video_mp4', 'audio_stream'] &&
+        data.conductor is string && data.conductor.size() <= 3000 &&
+        data.presenters is list && data.presenters.size() <= 30 &&
+        data.speakers is list && data.speakers.size() <= 40 &&
+        data.guestArtists is list && data.guestArtists.size() <= 40 &&
+        data.authorizedAiAgents is list && data.authorizedAiAgents.size() <= 20 &&
+        data.interruptedAiAgents is list && data.interruptedAiAgents.size() <= 20 &&
+        data.mutedAiAgents is list && data.mutedAiAgents.size() <= 20 &&
+        data.chatEnabled is bool &&
+        data.chatSuspended is bool &&
+        data.liveChatBlockedUids is list && data.liveChatBlockedUids.size() <= 300 &&
+        data.status in ['UPCOMING', 'PREPARING', 'LIVE', 'INTERRUPTED', 'ENDED', 'REPLAY_AVAILABLE'] &&
+        data.conductorValidated is bool &&
+        isStringOpt(data, 'activeSequenceId', 128) &&
+        isStringOpt(data, 'officialAnnouncement', 800) &&
+        data.sponsorIds is list && data.sponsorIds.size() <= 30 &&
+        data.volume is number && data.volume >= 0 && data.volume <= 1 &&
+        data.muted is bool &&
+        data.sequences is list && data.sequences.size() <= 60 &&
+        data.playlistTrackIds is list && data.playlistTrackIds.size() <= 80 &&
+        data.musicRights is list && data.musicRights.size() <= 80 &&
+        isStringOpt(data, 'previewCheckedAt', 64) &&
+        data.previewIssues is list && data.previewIssues.size() <= 60 &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /liveShows/{showId} {
+      allow get: if isValidId(showId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(showId) &&
+        isValidLiveShow(incoming(), showId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(showId) &&
+        isValidLiveShow(incoming(), showId) &&
+        incoming().id == existing().id &&
+        incoming().createdByEmail == existing().createdByEmail &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(showId);
+    }
+
+    function isValidLiveChatMessage(data, msgId) {
+      return data.keys().hasAll([
+          'id', 'showId', 'senderUid', 'senderName', 'body', 'isOfficial', 'hidden', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'showId', 'senderUid', 'senderName', 'body', 'isOfficial', 'hidden', 'createdAt'
+        ]) &&
+        data.id == msgId && isValidId(msgId) &&
+        data.showId is string && isValidId(data.showId) &&
+        data.senderUid is string && isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 800 &&
+        data.isOfficial is bool &&
+        data.hidden is bool &&
+        data.createdAt is timestamp;
+    }
+
+    match /liveChatMessages/{msgId} {
+      allow get: if isValidId(msgId) && (existing().hidden == false || isAdmin());
+      allow list: if isAdmin() || existing().hidden == false;
+      allow create: if isSignedIn() && isValidId(msgId) &&
+        isValidLiveChatMessage(incoming(), msgId) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (incoming().isOfficial == false && incoming().hidden == false));
+      allow update: if isAdmin() && isValidId(msgId) &&
+        isValidLiveChatMessage(incoming(), msgId) &&
+        incoming().id == existing().id &&
+        incoming().showId == existing().showId &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(msgId);
+    }
+
+    function isValidLiveModerationLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'showId', 'actorEmail', 'action', 'targetId', 'summary', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'showId', 'actorEmail', 'action', 'targetId', 'summary', 'createdAt'
+        ]) &&
+        data.id == logId && isValidId(logId) &&
+        data.showId is string && isValidId(data.showId) &&
+        data.actorEmail is string && data.actorEmail.size() <= 180 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    match /liveModerationLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) &&
+        isValidLiveModerationLog(incoming(), logId) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
