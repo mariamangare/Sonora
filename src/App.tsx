@@ -160,6 +160,30 @@ import {
   LiveShow,
   LiveChatMessage,
   LiveModerationLog,
+  SupportInternalNote,
+  ConversationRecord,
+  ChatMessageRecord,
+  MessageReportRecord,
+  UserBlockRecord,
+  ArtistMessagingSettings,
+  UserNotificationRecord,
+  AgentOrderRecord,
+  SecretVoiceAgentConfig,
+  SupremeActionPayload,
+  SupremeAiActionType,
+  SupremeEventPlan,
+  SupremeFeatureRequest,
+  SupremeFeatureStatus,
+  ControlEngineSnapshot,
+  ControlEngineVersionRecord,
+  DevChangeRecord,
+  SonoraReleaseRecord,
+  AppWallpaperConfig,
+  DesignSystemComponentRecord,
+  DesignSystemTokens,
+  PromoProductItem,
+  ReleaseCategory,
+  ReleaseStatus,
 } from './types';
 import { DEFAULT_ORG_SETTINGS } from './data/organizationsPresets';
 import { DEFAULT_UI_SPEC_POLICY } from './data/interfaceMediaPresets';
@@ -336,6 +360,62 @@ function SonoraApp() {
   const [liveShows, setLiveShows] = useState<LiveShow[]>([]);
   const [liveChatMessages, setLiveChatMessages] = useState<LiveChatMessage[]>([]);
   const [liveModerationLogs, setLiveModerationLogs] = useState<LiveModerationLog[]>([]);
+  const [conversations, setConversations] = useState<ConversationRecord[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessageRecord[]>([]);
+  const [reportedConversations, setReportedConversations] = useState<ConversationRecord[]>([]);
+  const [reportedChatMessages, setReportedChatMessages] = useState<ChatMessageRecord[]>([]);
+  const [messageReports, setMessageReports] = useState<MessageReportRecord[]>([]);
+  const [userBlocks, setUserBlocks] = useState<UserBlockRecord[]>([]);
+  const [artistMessagingSettings, setArtistMessagingSettings] = useState<ArtistMessagingSettings[]>([]);
+  const [userNotifications, setUserNotifications] = useState<UserNotificationRecord[]>([]);
+  const [supremeFeatureRequests, setSupremeFeatureRequests] = useState<SupremeFeatureRequest[]>([]);
+  const [voiceAgentConfig, setVoiceAgentConfig] = useState<SecretVoiceAgentConfig | null>(null);
+  const [agentOrders, setAgentOrders] = useState<AgentOrderRecord[]>([]);
+  const [controlEngineVersions, setControlEngineVersions] = useState<ControlEngineVersionRecord[]>([]);
+  const [devChanges, setDevChanges] = useState<DevChangeRecord[]>([]);
+  const [sonoraReleases, setSonoraReleases] = useState<SonoraReleaseRecord[]>([]);
+  const [controlEngineDoc, setControlEngineDoc] = useState<{
+    colors?: ControlEngineSnapshot['colors'];
+    menus?: ControlEngineSnapshot['menus'];
+    featuredCategories?: string[];
+    permissions?: ControlEngineSnapshot['permissions'];
+    featureFlags?: ControlEngineSnapshot['featureFlags'];
+    displaySettings?: ControlEngineSnapshot['displaySettings'];
+    activeVersionId?: string;
+    activeVersionNumber?: number;
+  } | null>(null);
+  const [designSystemTokens, setDesignSystemTokens] = useState<DesignSystemTokens>({
+    version: '1.0.0',
+    primaryColor: '#1DB954',
+    secondaryColor: '#8B2DF5',
+    accentColor: '#FF2D85',
+    surfaceColor: '#110C22',
+    surfaceAltColor: '#191230',
+    textColor: '#F4F4F5',
+    textMutedColor: '#A1A1AA',
+    borderColor: '#2F2358',
+    fontFamilyDisplay: 'Plus Jakarta Sans, sans-serif',
+    fontFamilyBody: 'Inter, system-ui, sans-serif',
+    baseFontSizePx: 14,
+    headingWeight: 800,
+    cardRadiusPx: 16,
+    buttonRadiusPx: 9999,
+    sectionGapPx: 24,
+    buttonSize: 'generous',
+    mobileCols: 1,
+    tabletCols: 2,
+    desktopCols: 4,
+    founderApproved: true,
+  });
+  const [designSystemComponents, setDesignSystemComponents] = useState<DesignSystemComponentRecord[]>([]);
+  const [appWallpaper, setAppWallpaper] = useState<AppWallpaperConfig>({
+    enabled: false,
+    overlayOpacity: 0.72,
+    blurPx: 0,
+    fitMode: 'cover',
+    position: 'center',
+  });
+  const [promoProducts, setPromoProducts] = useState<PromoProductItem[]>([]);
   const [adCatalogOffers, setAdCatalogOffers] = useState<AdCatalogOffer[]>(DEFAULT_AD_CATALOG_OFFERS);
   const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>([]);
   const [advertiserProfiles, setAdvertiserProfiles] = useState<AdvertiserProfile[]>([]);
@@ -577,6 +657,10 @@ function SonoraApp() {
           commerceSnap,
           adOffersSnap,
           publicAdsSnap,
+          controlCfgSnap,
+          designSysSnap,
+          wallpaperSnap,
+          promoProdsSnap,
         ] = await Promise.all([
           getDocs(query(collection(db, 'subscriptionPlans'), limit(40))),
           getDocs(query(collection(db, 'paymentNetworks'), limit(30))),
@@ -602,6 +686,10 @@ function SonoraApp() {
               limit(60)
             )
           ),
+          getDoc(doc(db, 'appConfig', 'controlEngine')),
+          getDoc(doc(db, 'appConfig', 'designSystem')),
+          getDoc(doc(db, 'appConfig', 'wallpapers')),
+          getDocs(query(collection(db, 'promoProducts'), limit(40))),
         ]);
 
         if (cancelled) return;
@@ -615,6 +703,36 @@ function SonoraApp() {
         }
         if (autoSnap.exists()) {
           setAutopilot({ ...DEFAULT_AUTOPILOT_CONFIG, ...(autoSnap.data() as AiAutopilotConfig) });
+        }
+        if (controlCfgSnap.exists()) {
+          const cd = controlCfgSnap.data() as Record<string, unknown>;
+          setControlEngineDoc({
+            colors: cd.colors as ControlEngineSnapshot['colors'] | undefined,
+            menus: cd.menus as ControlEngineSnapshot['menus'] | undefined,
+            featuredCategories: cd.featuredCategories as string[] | undefined,
+            permissions: cd.permissions as ControlEngineSnapshot['permissions'] | undefined,
+            featureFlags: cd.featureFlags as ControlEngineSnapshot['featureFlags'] | undefined,
+            displaySettings: cd.displaySettings as ControlEngineSnapshot['displaySettings'] | undefined,
+            activeVersionId: typeof cd.activeVersionId === 'string' ? cd.activeVersionId : undefined,
+            activeVersionNumber: typeof cd.activeVersionNumber === 'number' ? cd.activeVersionNumber : undefined,
+          });
+        }
+        if (designSysSnap.exists()) {
+          setDesignSystemTokens((prev) => ({
+            ...prev,
+            ...(designSysSnap.data() as Partial<DesignSystemTokens>),
+          }));
+        }
+        if (wallpaperSnap.exists()) {
+          setAppWallpaper((prev) => ({
+            ...prev,
+            ...(wallpaperSnap.data() as Partial<AppWallpaperConfig>),
+          }));
+        }
+        if (!promoProdsSnap.empty) {
+          const list = promoProdsSnap.docs.map((d) => d.data() as PromoProductItem);
+          list.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+          setPromoProducts(list);
         }
         if (!catalogsSnap.empty) setCatalogs(catalogsSnap.docs.map((d) => d.data() as MusicCatalog));
         if (!chartsSnap.empty) setCharts(chartsSnap.docs.map((d) => d.data() as MusicChart));
@@ -673,6 +791,68 @@ function SonoraApp() {
       cancelled = true;
     };
   }, [user?.uid]);
+
+  // Live real-time sync for wallpapers, design system tokens & promotional products (visible to all users immediately)
+  useEffect(() => {
+    const uDesign = onSnapshot(
+      doc(db, 'appConfig', 'designSystem'),
+      (snap) => {
+        if (snap.exists()) {
+          setDesignSystemTokens((prev) => ({
+            ...prev,
+            ...(snap.data() as Partial<DesignSystemTokens>),
+          }));
+        }
+      },
+      () => {}
+    );
+    const uWall = onSnapshot(
+      doc(db, 'appConfig', 'wallpapers'),
+      (snap) => {
+        if (snap.exists()) {
+          setAppWallpaper((prev) => ({
+            ...prev,
+            ...(snap.data() as Partial<AppWallpaperConfig>),
+          }));
+        }
+      },
+      () => {}
+    );
+    const uPromos = onSnapshot(
+      query(collection(db, 'promoProducts'), limit(60)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as PromoProductItem);
+        list.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+        setPromoProducts(list);
+      },
+      () => {}
+    );
+    return () => {
+      uDesign();
+      uWall();
+      uPromos();
+    };
+  }, []);
+
+  // Apply centralized SONORA_DESIGN_SYSTEM tokens live to document CSS custom properties
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--sonora-primary', designSystemTokens.primaryColor);
+    root.style.setProperty('--sonora-secondary', designSystemTokens.secondaryColor);
+    root.style.setProperty('--sonora-accent', designSystemTokens.accentColor);
+    root.style.setProperty('--sonora-surface', designSystemTokens.surfaceColor);
+    root.style.setProperty('--sonora-surface-alt', designSystemTokens.surfaceAltColor);
+    root.style.setProperty('--sonora-text', designSystemTokens.textColor);
+    root.style.setProperty('--sonora-text-muted', designSystemTokens.textMutedColor);
+    root.style.setProperty('--sonora-border', designSystemTokens.borderColor);
+    root.style.setProperty('--sonora-card-radius', `${designSystemTokens.cardRadiusPx}px`);
+    root.style.setProperty('--sonora-btn-radius', `${designSystemTokens.buttonRadiusPx}px`);
+    root.style.setProperty('--sonora-gap', `${designSystemTokens.sectionGapPx}px`);
+    root.style.setProperty('--sonora-font-size', `${designSystemTokens.baseFontSizePx}px`);
+    root.style.setProperty('--sonora-font-display', designSystemTokens.fontFamilyDisplay);
+    root.style.setProperty('--sonora-font-body', designSystemTokens.fontFamilyBody);
+    root.style.setProperty('--sonora-heading-weight', String(designSystemTokens.headingWeight));
+  }, [designSystemTokens]);
 
   // 3. Real-time sync for user profile, playlists, messages, verifications, payments
   useEffect(() => {
@@ -1039,6 +1219,200 @@ function SonoraApp() {
       uChat();
     };
   }, [isAdmin]);
+
+  // SON-MESSAGING-004: public artist messaging settings + scoped user conversations/notifications/blocks
+  useEffect(() => {
+    const uArtSet = onSnapshot(
+      query(collection(db, 'artistMessagingSettings'), limit(200)),
+      (snap) => setArtistMessagingSettings(snap.docs.map((d) => d.data() as ArtistMessagingSettings)),
+      () => {}
+    );
+    return () => uArtSet();
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !user) {
+      setConversations([]);
+      setChatMessages([]);
+      setUserBlocks([]);
+      setUserNotifications([]);
+      setMessageReports([]);
+      return;
+    }
+    const uConv = onSnapshot(
+      query(
+        collection(db, 'conversations'),
+        where('participants', 'array-contains', user.uid),
+        limit(100)
+      ),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as ConversationRecord);
+        list.sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
+        setConversations(list);
+      },
+      () => {}
+    );
+    const uMsgs = onSnapshot(
+      query(
+        collection(db, 'chatMessages'),
+        where('participants', 'array-contains', user.uid),
+        limit(300)
+      ),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as ChatMessageRecord);
+        list.sort((a, b) => timestampToMs(a.createdAt) - timestampToMs(b.createdAt));
+        setChatMessages(list);
+      },
+      () => {}
+    );
+    let blocksOut: UserBlockRecord[] = [];
+    let blocksIn: UserBlockRecord[] = [];
+    const syncBlocks = () => {
+      const merged = new Map<string, UserBlockRecord>();
+      [...blocksOut, ...blocksIn].forEach((b) => merged.set(b.id, b));
+      setUserBlocks(Array.from(merged.values()));
+    };
+    const uBlkOut = onSnapshot(
+      query(collection(db, 'userBlocks'), where('blockerUid', '==', user.uid), limit(100)),
+      (snap) => {
+        blocksOut = snap.docs.map((d) => d.data() as UserBlockRecord);
+        syncBlocks();
+      },
+      () => {}
+    );
+    const uBlkIn = onSnapshot(
+      query(collection(db, 'userBlocks'), where('blockedUid', '==', user.uid), limit(100)),
+      (snap) => {
+        blocksIn = snap.docs.map((d) => d.data() as UserBlockRecord);
+        syncBlocks();
+      },
+      () => {}
+    );
+    const uNotifs = onSnapshot(
+      query(collection(db, 'userNotifications'), where('recipientUid', '==', user.uid), limit(100)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as UserNotificationRecord);
+        list.sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+        setUserNotifications(list);
+      },
+      () => {}
+    );
+    const reportsQ = isAdmin
+      ? query(collection(db, 'messageReports'), limit(100))
+      : query(collection(db, 'messageReports'), where('reporterUid', '==', user.uid), limit(50));
+    const uReports = onSnapshot(
+      reportsQ,
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as MessageReportRecord);
+        list.sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
+        setMessageReports(list);
+      },
+      () => {}
+    );
+    return () => {
+      uConv();
+      uMsgs();
+      uBlkOut();
+      uBlkIn();
+      uNotifs();
+      uReports();
+    };
+  }, [authReady, user, isAdmin]);
+
+  // Admin moderation: strictly ONLY reported conversations & reported messages
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) {
+      setReportedConversations([]);
+      setReportedChatMessages([]);
+      return;
+    }
+    const uRepConv = onSnapshot(
+      query(collection(db, 'conversations'), where('conversationStatus', '==', 'reported'), limit(100)),
+      (snap) => setReportedConversations(snap.docs.map((d) => d.data() as ConversationRecord)),
+      () => {}
+    );
+    const uRepMsg = onSnapshot(
+      query(collection(db, 'chatMessages'), where('conversationStatus', '==', 'reported'), limit(300)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as ChatMessageRecord);
+        list.sort((a, b) => timestampToMs(a.createdAt) - timestampToMs(b.createdAt));
+        setReportedChatMessages(list);
+      },
+      () => {}
+    );
+    const uSupReqs = onSnapshot(
+      query(collection(db, 'supremeFeatureRequests'), limit(120)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as SupremeFeatureRequest);
+        list.sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
+        setSupremeFeatureRequests(list);
+      },
+      () => {}
+    );
+    const uVoiceCfg = onSnapshot(
+      doc(db, 'secretVoiceAgentConfig', 'default'),
+      (snap) => {
+        if (snap.exists()) setVoiceAgentConfig(snap.data() as SecretVoiceAgentConfig);
+      },
+      () => {}
+    );
+    const uOrders = onSnapshot(
+      query(collection(db, 'agentOrders'), limit(120)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as AgentOrderRecord);
+        list.sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+        setAgentOrders(list);
+      },
+      () => {}
+    );
+    const uCtrlVers = onSnapshot(
+      query(collection(db, 'controlEngineVersions'), limit(80)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as ControlEngineVersionRecord);
+        list.sort((a, b) => (b.versionNumber || 0) - (a.versionNumber || 0));
+        setControlEngineVersions(list);
+      },
+      () => {}
+    );
+    const uDevChgs = onSnapshot(
+      query(collection(db, 'developmentChanges'), limit(80)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as DevChangeRecord);
+        list.sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt));
+        setDevChanges(list);
+      },
+      () => {}
+    );
+    const uReleases = onSnapshot(
+      query(collection(db, 'sonoraReleases'), limit(80)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as SonoraReleaseRecord);
+        list.sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+        setSonoraReleases(list);
+      },
+      () => {}
+    );
+    const uDesignComps = onSnapshot(
+      query(collection(db, 'designSystemComponents'), limit(100)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as DesignSystemComponentRecord);
+        list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+        setDesignSystemComponents(list);
+      },
+      () => {}
+    );
+    return () => {
+      uRepConv();
+      uRepMsg();
+      uSupReqs();
+      uVoiceCfg();
+      uOrders();
+      uCtrlVers();
+      uDevChgs();
+      uReleases();
+      uDesignComps();
+    };
+  }, [authReady, user, isAdmin]);
 
   // Non-admin signed-in artists: load their own sales & payout history strictly scoped by UID
   useEffect(() => {
@@ -2084,6 +2458,16 @@ function SonoraApp() {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    const notifId = makeSafeId('ntf');
+    await setDoc(doc(db, 'userNotifications', notifId), {
+      id: notifId,
+      recipientUid: user.uid,
+      kind: 'system',
+      title: 'Preuve de dépôt reçue',
+      body: `Votre soumission pour « ${payload.trackTitle || payload.planName} » (${payload.declaredAmount ?? payload.amount} ${payload.currencySymbol}) est en cours de vérification.`,
+      isRead: false,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
     showToast('Preuve de dépôt soumise pour vérification.');
   };
 
@@ -2114,11 +2498,21 @@ function SonoraApp() {
   }) => {
     if (!user) return;
     const id = makeSafeId('trk');
+    const rawArtistName = payload.artistName.trim().slice(0, 100);
+    const lowerArtist = rawArtistName.toLowerCase();
+    const userEmailLower = (user.email || '').toLowerCase();
+    const safeArtistName =
+      isAdmin &&
+      (!rawArtistName ||
+        lowerArtist.includes('admin') ||
+        (userEmailLower && lowerArtist.includes(userEmailLower)))
+        ? 'Sonora Studio'
+        : rawArtistName || 'Artiste Sonora';
     const newTrack: Track = {
       id,
       title: payload.title.slice(0, 120),
       artistId: user.uid,
-      artistName: payload.artistName.slice(0, 100),
+      artistName: safeArtistName,
       album: payload.album.slice(0, 120),
       releaseType: payload.releaseType,
       ...(payload.forSale ? { forSale: true } : {}),
@@ -3251,6 +3645,21 @@ function SonoraApp() {
           readByUser: false,
           createdAt: serverTimestamp(),
         }).catch(() => {});
+        const notifId = makeSafeId('ntf');
+        await setDoc(doc(db, 'userNotifications', notifId), {
+          id: notifId,
+          recipientUid: req.userId,
+          kind: 'system',
+          title:
+            decision === 'rejected'
+              ? 'Paiement refusé'
+              : decision === 'needs_info'
+                ? 'Complément demandé sur votre dépôt'
+                : 'Demande de paiement expirée',
+          body: (adminNote || `Statut mis à jour : ${REQUEST_STATUS_META[decision].shortLabel}.`).slice(0, 320),
+          isRead: false,
+          createdAt: serverTimestamp(),
+        }).catch(() => {});
       }
       showToast(`Statut mis à jour : ${REQUEST_STATUS_META[decision].shortLabel}.`);
       return;
@@ -3336,6 +3745,16 @@ function SonoraApp() {
       body: `Votre paiement pour « ${req.trackTitle || req.planName} » (${formatMoney(split.grossAmount, req.currencySymbol)}) a été validé. Vos droits sont immédiatement actifs.`,
       readByAdmin: true,
       readByUser: false,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
+    const okNotifId = makeSafeId('ntf');
+    await setDoc(doc(db, 'userNotifications', okNotifId), {
+      id: okNotifId,
+      recipientUid: req.userId,
+      kind: 'system',
+      title: 'Paiement validé !',
+      body: `Vos droits pour « ${req.trackTitle || req.planName} » (${formatMoney(split.grossAmount, req.currencySymbol)}) sont maintenant actifs.`,
+      isRead: false,
       createdAt: serverTimestamp(),
     }).catch(() => {});
 
@@ -3828,6 +4247,11 @@ function SonoraApp() {
     ceremonyId?: string;
     customImageDataUrl?: string;
     catalogCardDataUrl?: string;
+    sponsorName?: string;
+    sponsorLogoDataUrl?: string;
+    deliveryStatus?: 'pending' | 'verified' | 'delivered';
+    verifiedByAgent?: string;
+    publicShowcase?: boolean;
   }) => {
     if (!user || !isAdmin) return;
     const id = makeSafeId('awd');
@@ -3846,6 +4270,14 @@ function SonoraApp() {
         payload.catalogCardDataUrl && payload.catalogCardDataUrl.length <= 250000
           ? payload.catalogCardDataUrl
           : undefined,
+      sponsorName: payload.sponsorName?.trim().slice(0, 120) || undefined,
+      sponsorLogoDataUrl:
+        payload.sponsorLogoDataUrl && payload.sponsorLogoDataUrl.length <= 70000
+          ? payload.sponsorLogoDataUrl
+          : undefined,
+      deliveryStatus: payload.deliveryStatus || 'verified',
+      verifiedByAgent: payload.verifiedByAgent?.trim().slice(0, 120) || 'Agent Récompenses Sonora',
+      publicShowcase: payload.publicShowcase ?? true,
       creatorUid: payload.creator.uid,
       creatorName: (payload.creator.artistName || payload.creator.displayName || 'Créateur').slice(0, 120),
       creatorEmail: (payload.creator.email || '').slice(0, 180),
@@ -3856,13 +4288,24 @@ function SonoraApp() {
       createdAt: serverTimestamp(),
     });
     await setDoc(doc(db, 'creatorTrophies', id), clean);
+    // Notify recipient directly (no public discussion thread created)
+    const notifId = makeSafeId('ntf');
+    await setDoc(doc(db, 'userNotifications', notifId), {
+      id: notifId,
+      recipientUid: payload.creator.uid,
+      kind: 'trophy',
+      title: `Nouveau trophée reçu : ${payload.trophy.name.slice(0, 80)}`,
+      body: (payload.reason || 'Une distinction officielle a été ajoutée à votre profil.').slice(0, 320),
+      isRead: false,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
     await appendAuditLog({
-      action: payload.catalogCardDataUrl ? 'TROPHY_CARD_SENT' : 'TROPHY_AWARDED',
-      targetType: payload.catalogCardDataUrl ? 'trophy_card' : 'trophy',
+      action: payload.deliveryStatus === 'verified' ? 'TROPHY_DELIVERY_VERIFIED' : payload.catalogCardDataUrl ? 'TROPHY_CARD_SENT' : 'TROPHY_AWARDED',
+      targetType: payload.deliveryStatus === 'verified' ? 'trophy_delivery' : payload.catalogCardDataUrl ? 'trophy_card' : 'trophy',
       targetId: id,
-      summary: `Trophée « ${payload.trophy.name} » placé en vitrine du profil de ${payload.creator.displayName}.`,
+      summary: `Trophée « ${payload.trophy.name} » livré et vérifié sur le profil de ${payload.creator.displayName}${payload.sponsorName ? ` (sponsor : ${payload.sponsorName})` : ''}.`,
     });
-    showToast(`Trophée « ${payload.trophy.name} » ajouté à la vitrine de profil.`);
+    showToast(`Trophée « ${payload.trophy.name} » livré et vérifié sur le profil.`);
   };
 
   const handleSaveSocialChart = async (chart: Omit<SocialChart, 'updatedAt'>) => {
@@ -4682,13 +5125,13 @@ function SonoraApp() {
         description: payload.description.slice(0, 1500),
         relatedRef: payload.relatedRef?.slice(0, 120) || undefined,
         priority: payload.priority,
-        status: 'open',
+        status: 'NEW',
         replies: [],
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })
     );
-    showToast('Ticket d’assistance ouvert.');
+    showToast('Demande d’assistance transmise à l’équipe Sonora.');
   };
 
   const handleReplySupportTicket = async (ticket: SupportTicket, body: string) => {
@@ -4720,7 +5163,7 @@ function SonoraApp() {
           ...(ticket.replies || []).slice(-98),
           {
             senderRole: 'admin' as const,
-            senderName: (userProfile?.displayName || 'Admin Sonora').slice(0, 80),
+            senderName: (userProfile?.displayName || 'Équipe Sonora').slice(0, 80),
             body: replyBody.trim().slice(0, 800),
             at: new Date().toISOString(),
           },
@@ -4739,6 +5182,1387 @@ function SonoraApp() {
       summary: `Ticket « ${ticket.subject} » → ${status}.`,
     });
     showToast(`Ticket mis à jour (${status}).`);
+  };
+
+  // ---------- PROFILE PHOTO (7-DAY COOLDOWN) & SON-MESSAGING-004 HANDLERS ----------
+  const handleUpdateProfilePhoto = async (photoDataUrl: string) => {
+    if (!user) return;
+    await updateDoc(doc(db, 'users', user.uid), {
+      photoDataUrl,
+      photoUpdatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleSaveArtistMessagingSettings = async (
+    acceptFrom: ArtistMessagingSettings['acceptFrom'],
+    autoReply: string
+  ) => {
+    if (!user) return;
+    const clean = stripUndefined({
+      artistUid: user.uid,
+      artistName: (userProfile?.artistName || userProfile?.displayName || 'Créateur Sonora').slice(0, 120),
+      acceptFrom,
+      autoReply: autoReply.trim().slice(0, 240) || undefined,
+      updatedAt: serverTimestamp(),
+    });
+    await setDoc(doc(db, 'artistMessagingSettings', user.uid), clean);
+  };
+
+  const handleCreateConversation = async (
+    targetUid: string,
+    targetName: string,
+    type: 'direct' | 'artist',
+    firstMessage: string
+  ): Promise<string | null> => {
+    if (!user) {
+      requireAuth('Connectez-vous pour démarrer une conversation.');
+      return null;
+    }
+    const cleanText = firstMessage.trim().slice(0, 2000);
+    if (!cleanText || !targetUid || targetUid === user.uid) return null;
+
+    const existingConv = conversations.find(
+      (c) =>
+        c.type !== 'support' &&
+        c.participants.length === 2 &&
+        c.participants.includes(user.uid) &&
+        c.participants.includes(targetUid)
+    );
+    if (existingConv) {
+      await handleSendChatMessage(existingConv, cleanText);
+      return existingConv.id;
+    }
+
+    const convId = makeSafeId('cnv');
+    const msgId = makeSafeId('msg');
+    const myName = (userProfile?.artistName || userProfile?.displayName || user.displayName || 'Membre Sonora').slice(0, 120);
+    const participants = [user.uid, targetUid].sort();
+    const convDoc = {
+      id: convId,
+      participants,
+      participantNames: {
+        [user.uid]: myName,
+        [targetUid]: targetName.slice(0, 120),
+      },
+      type,
+      conversationStatus: 'active' as const,
+      lastMessagePreview: cleanText.slice(0, 220),
+      lastSenderId: user.uid,
+      unreadBy: {
+        [user.uid]: 0,
+        [targetUid]: 1,
+      },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, 'conversations', convId), convDoc);
+    await setDoc(doc(db, 'chatMessages', msgId), {
+      id: msgId,
+      conversationId: convId,
+      participants,
+      senderId: user.uid,
+      senderName: myName,
+      messageContent: cleanText,
+      messageStatus: 'sent',
+      conversationStatus: 'active',
+      createdAt: serverTimestamp(),
+    });
+    const notifId = makeSafeId('ntf');
+    await setDoc(doc(db, 'userNotifications', notifId), {
+      id: notifId,
+      recipientUid: targetUid,
+      kind: 'message',
+      title: `Nouveau message de ${myName}`,
+      body: cleanText.slice(0, 200),
+      conversationId: convId,
+      isRead: false,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
+    showToast(`Conversation ouverte avec ${targetName}.`);
+    return convId;
+  };
+
+  const handleSendChatMessage = async (conversation: ConversationRecord, content: string) => {
+    if (!user) return;
+    const cleanText = content.trim().slice(0, 2000);
+    if (!cleanText) return;
+    const msgId = makeSafeId('msg');
+    const myName = (userProfile?.artistName || userProfile?.displayName || user.displayName || 'Membre Sonora').slice(0, 120);
+    const nextUnread: Record<string, number> = { ...(conversation.unreadBy || {}) };
+    nextUnread[user.uid] = 0;
+    conversation.participants.forEach((uid) => {
+      if (uid !== user.uid) {
+        nextUnread[uid] = (nextUnread[uid] || 0) + 1;
+      }
+    });
+    await setDoc(doc(db, 'chatMessages', msgId), {
+      id: msgId,
+      conversationId: conversation.id,
+      participants: conversation.participants,
+      senderId: user.uid,
+      senderName: myName,
+      messageContent: cleanText,
+      messageStatus: 'sent',
+      conversationStatus: conversation.conversationStatus || 'active',
+      createdAt: serverTimestamp(),
+    });
+    await updateDoc(doc(db, 'conversations', conversation.id), {
+      lastMessagePreview: cleanText.slice(0, 220),
+      lastSenderId: user.uid,
+      unreadBy: nextUnread,
+      updatedAt: serverTimestamp(),
+    });
+    const others = conversation.participants.filter((uid) => uid !== user.uid);
+    for (const recipientUid of others) {
+      const notifId = makeSafeId('ntf');
+      await setDoc(doc(db, 'userNotifications', notifId), {
+        id: notifId,
+        recipientUid,
+        kind: 'message',
+        title: `Message de ${myName}`,
+        body: cleanText.slice(0, 200),
+        conversationId: conversation.id,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      }).catch(() => {});
+    }
+  };
+
+  const handleMarkConversationRead = async (conversation: ConversationRecord) => {
+    if (!user) return;
+    const curUnread = conversation.unreadBy?.[user.uid] || 0;
+    if (curUnread > 0) {
+      await updateDoc(doc(db, 'conversations', conversation.id), {
+        unreadBy: {
+          ...(conversation.unreadBy || {}),
+          [user.uid]: 0,
+        },
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+    }
+    const nowIso = new Date().toISOString();
+    const unreadIncoming = chatMessages.filter(
+      (m) => m.conversationId === conversation.id && m.senderId !== user.uid && m.messageStatus !== 'read'
+    );
+    for (const m of unreadIncoming.slice(-20)) {
+      await updateDoc(doc(db, 'chatMessages', m.id), {
+        readAt: nowIso,
+        messageStatus: 'read',
+      }).catch(() => {});
+    }
+  };
+
+  const handleReportConversation = async (
+    conversationId: string,
+    reason: string,
+    messageId?: string,
+    reportedUid?: string
+  ) => {
+    if (!user) return;
+    const reportId = makeSafeId('mrp');
+    const cleanReason = reason.trim().slice(0, 600);
+    if (cleanReason.length < 3) {
+      showToast('Précisez brièvement le motif du signalement.');
+      return;
+    }
+    await setDoc(
+      doc(db, 'messageReports', reportId),
+      stripUndefined({
+        id: reportId,
+        conversationId,
+        messageId: messageId || undefined,
+        reportedUid: reportedUid || undefined,
+        reporterUid: user.uid,
+        reporterName: (userProfile?.displayName || user.displayName || 'Membre').slice(0, 120),
+        reason: cleanReason,
+        status: 'NEW',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await updateDoc(doc(db, 'conversations', conversationId), {
+      conversationStatus: 'reported',
+      updatedAt: serverTimestamp(),
+    }).catch(() => {});
+    const targetMsgs = chatMessages.filter((m) => m.conversationId === conversationId);
+    for (const m of targetMsgs.slice(-40)) {
+      await updateDoc(doc(db, 'chatMessages', m.id), {
+        conversationStatus: 'reported',
+        ...(messageId && m.id === messageId ? { messageStatus: 'reported' } : {}),
+      }).catch(() => {});
+    }
+    showToast('Signalement transmis à l’équipe de modération.');
+  };
+
+  const handleBlockUser = async (blockedUid: string, blockedName: string) => {
+    if (!user || !blockedUid || blockedUid === user.uid) return;
+    const id = `${user.uid}_${blockedUid}`;
+    await setDoc(doc(db, 'userBlocks', id), {
+      id,
+      blockerUid: user.uid,
+      blockedUid,
+      blockedName: blockedName.slice(0, 120),
+      createdAt: serverTimestamp(),
+    });
+    showToast(`${blockedName} a été bloqué(e).`);
+  };
+
+  const handleUnblockUser = async (blockedUid: string) => {
+    if (!user || !blockedUid) return;
+    const id = `${user.uid}_${blockedUid}`;
+    await deleteDoc(doc(db, 'userBlocks', id));
+    showToast('Utilisateur débloqué.');
+  };
+
+  const handleMarkUserNotificationRead = async (notifId: string) => {
+    if (!user) return;
+    await updateDoc(doc(db, 'userNotifications', notifId), {
+      isRead: true,
+    }).catch(() => {});
+  };
+
+  const handleAdminUpdateSupportTicket = async (
+    ticket: SupportTicket,
+    patch: Partial<SupportTicket>,
+    auditSummary: string
+  ) => {
+    if (!user || !isAdmin) return;
+    const cleanPatch = stripUndefined({
+      ...patch,
+      updatedAt: serverTimestamp(),
+    });
+    await updateDoc(doc(db, 'supportTickets', ticket.id), cleanPatch);
+    await appendAuditLog({
+      action: 'SUPPORT_TICKET_UPDATED',
+      targetType: 'support',
+      targetId: ticket.id,
+      summary: auditSummary.slice(0, 260),
+    });
+    showToast('Demande support mise à jour.');
+  };
+
+  const handleAdminReplySupportTicket = async (ticket: SupportTicket, body: string) => {
+    if (!user || !isAdmin) return;
+    const cleanBody = body.trim().slice(0, 800);
+    if (!cleanBody) return;
+    const nextReplies = [
+      ...(ticket.replies || []).slice(-98),
+      {
+        senderRole: 'admin' as const,
+        senderName: 'Support Sonora',
+        body: cleanBody,
+        at: new Date().toISOString(),
+      },
+    ];
+    await updateDoc(doc(db, 'supportTickets', ticket.id), {
+      replies: nextReplies,
+      status: ticket.status === 'NEW' || ticket.status === 'open' ? 'IN_PROGRESS' : ticket.status,
+      updatedAt: serverTimestamp(),
+    });
+    const notifId = makeSafeId('ntf');
+    await setDoc(doc(db, 'userNotifications', notifId), {
+      id: notifId,
+      recipientUid: ticket.userUid,
+      kind: 'support',
+      title: `Réponse du support Sonora`,
+      body: cleanBody.slice(0, 220),
+      isRead: false,
+      createdAt: serverTimestamp(),
+    }).catch(() => {});
+    await appendAuditLog({
+      action: 'SUPPORT_TICKET_REPLIED',
+      targetType: 'support',
+      targetId: ticket.id,
+      summary: `Réponse envoyée sur « ${ticket.subject} ».`,
+    });
+    showToast('Réponse envoyée à l’utilisateur.');
+  };
+
+  const handleAdminAddSupportInternalNote = async (ticket: SupportTicket, note: string) => {
+    if (!user || !isAdmin) return;
+    const cleanNote = note.trim().slice(0, 800);
+    if (!cleanNote) return;
+    const entry: SupportInternalNote = {
+      authorEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      note: cleanNote,
+      at: new Date().toISOString(),
+    };
+    await updateDoc(doc(db, 'supportTickets', ticket.id), {
+      internalNotes: [...(ticket.internalNotes || []).slice(-49), entry],
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'SUPPORT_INTERNAL_NOTE_ADDED',
+      targetType: 'support',
+      targetId: ticket.id,
+      summary: `Note interne ajoutée sur « ${ticket.subject} ».`,
+    });
+    showToast('Note interne enregistrée (invisible pour l’utilisateur).');
+  };
+
+  const handleAuditOpenReportedConversation = async (convId: string, reportId: string) => {
+    if (!user || !isAdmin) return;
+    await appendAuditLog({
+      action: 'OPEN_REPORTED_CONV',
+      targetType: 'conversation',
+      targetId: convId,
+      summary: `Consultation auditée de la conversation signalée ${convId} (signalement ${reportId}).`,
+    });
+  };
+
+  const handleUpdateMessageReportStatus = async (
+    report: MessageReportRecord,
+    status: MessageReportRecord['status'],
+    adminNote: string
+  ) => {
+    if (!user || !isAdmin) return;
+    await updateDoc(
+      doc(db, 'messageReports', report.id),
+      stripUndefined({
+        status,
+        adminNote: adminNote.trim().slice(0, 500) || undefined,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await appendAuditLog({
+      action: 'MESSAGE_REPORT_UPDATED',
+      targetType: 'message_report',
+      targetId: report.id,
+      summary: `Signalement ${report.id} → ${status}.`,
+    });
+    showToast(`Signalement mis à jour (${status}).`);
+  };
+
+  // ---------- IA SUPRÊME, CATALOGUE PRIVÉ & AGENT SECRET VOCAL (ADMIN ONLY) ----------
+  const handleSaveSupremeFeature = async (
+    item: Omit<SupremeFeatureRequest, 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!user || !isAdmin) return;
+    await setDoc(
+      doc(db, 'supremeFeatureRequests', item.id),
+      stripUndefined({
+        ...item,
+        createdByEmail: (item.createdByEmail || user.email || ADMIN_EMAIL).slice(0, 180),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await appendAuditLog({
+      action: 'SUPREME_FEATURE_SAVED',
+      targetType: 'supreme_ai',
+      targetId: item.id,
+      summary: `Fiche catalogue privé : « ${item.title} ».`,
+    }).catch(() => {});
+  };
+
+  const handleUpdateSupremeFeatureStatus = async (
+    item: SupremeFeatureRequest,
+    status: SupremeFeatureStatus,
+    executionResult?: string
+  ) => {
+    if (!user || !isAdmin) return;
+    await updateDoc(
+      doc(db, 'supremeFeatureRequests', item.id),
+      stripUndefined({
+        status,
+        executedAt: status === 'EXECUTED' ? new Date().toISOString() : item.executedAt,
+        executionResult: executionResult?.slice(0, 500) || item.executionResult,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await appendAuditLog({
+      action: `SUPREME_FEATURE_${status}`,
+      targetType: 'supreme_ai',
+      targetId: item.id,
+      summary: `Catalogue privé « ${item.title} » → ${status}.`,
+    }).catch(() => {});
+  };
+
+  const handleDeleteSupremeFeature = async (id: string) => {
+    if (!user || !isAdmin) return;
+    await deleteDoc(doc(db, 'supremeFeatureRequests', id));
+    showToast('Fiche retirée du catalogue privé.');
+  };
+
+  const handleSaveVoiceAgentConfig = async (
+    cfg: Omit<SecretVoiceAgentConfig, 'updatedAt'>
+  ) => {
+    if (!user || !isAdmin) return;
+    await setDoc(doc(db, 'secretVoiceAgentConfig', 'default'), {
+      id: 'default',
+      name: cfg.name.trim().slice(0, 60) || 'Zola',
+      codename: cfg.codename.trim().slice(0, 40) || 'SENTINELLE-01',
+      role: cfg.role.trim().slice(0, 180),
+      voice: cfg.voice,
+      voiceStyle: cfg.voiceStyle.trim().slice(0, 160),
+      instructions: cfg.instructions.trim().slice(0, 1000),
+      updatedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'SECRET_VOICE_AGENT_UPDATED',
+      targetType: 'agent_order',
+      targetId: 'default',
+      summary: `Agent secret vocal mis à jour : ${cfg.name} (${cfg.codename}).`,
+    }).catch(() => {});
+  };
+
+  const handleSaveAgentOrder = async (
+    order: Omit<AgentOrderRecord, 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!user || !isAdmin) return;
+    await setDoc(
+      doc(db, 'agentOrders', order.id),
+      stripUndefined({
+        ...order,
+        issuedByEmail: (order.issuedByEmail || user.email || ADMIN_EMAIL).slice(0, 180),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+  };
+
+  const handleExecuteSupremeAction = async (payload: {
+    actionType: SupremeAiActionType;
+    actionSummary?: string;
+    actionPayload?: SupremeActionPayload;
+    eventPlan?: SupremeEventPlan;
+    sourceLabel: string;
+  }): Promise<string> => {
+    if (!user || !isAdmin) {
+      throw new Error('Action réservée à l’administration.');
+    }
+    const p = payload.actionPayload || {};
+
+    if (payload.actionType === 'create_event') {
+      const ev = payload.eventPlan || {};
+      const festId = makeSafeId('fest');
+      const title = (ev.title || p.title || 'Événement Spécial Sonora').slice(0, 140);
+      await handleSaveFestival({
+        id: festId,
+        title,
+        scope: 'african',
+        territoryLabel: (ev.country || 'Afrique & Diaspora').slice(0, 100),
+        editionLabel: (ev.dateLabel || 'Édition 2026').slice(0, 80),
+        description: (
+          ev.description ||
+          p.description ||
+          'Événement officiel programmé avec le centre IA Sonora.'
+        ).slice(0, 1000),
+        startDate: new Date().toISOString().slice(0, 10),
+        endDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+        locationLabel: [ev.city, ev.country].filter(Boolean).join(', ') || 'En ligne sur Sonora',
+        invitedCreatorNames: [],
+        competitions: (ev.checklist || ['Sélection officielle', 'Vote public']).slice(0, 10),
+        distinctions: ev.prizes ? [ev.prizes.slice(0, 120)] : ['Trophée Sonora d’Or'],
+        status: 'upcoming',
+        createdByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      });
+      return `Événement « ${title} » créé et publié dans Sonora.`;
+    }
+
+    if (payload.actionType === 'create_announcement' || payload.actionType === 'send_global_notification') {
+      const title = (p.title || payload.actionSummary || 'Annonce officielle Sonora').slice(0, 140);
+      const body = (p.body || payload.actionSummary || 'Nouvelle information officielle sur Sonora.').slice(0, 1500);
+      await handleSaveBroadcast({
+        title,
+        body,
+        audience: 'all',
+        status: 'sent',
+        recipientCount: allUsers.length,
+      });
+      return `Annonce globale « ${title} » publiée et diffusée.`;
+    }
+
+    if (payload.actionType === 'update_currency') {
+      const nextName = (p.currencyName || paymentConfig.currencyName || 'ECO').trim().slice(0, 40);
+      const nextSymbol = (p.currencySymbol || nextName).trim().slice(0, 16);
+      await handleSavePaymentConfig({
+        ...paymentConfig,
+        currencyName: nextName,
+        currencySymbol: nextSymbol,
+      });
+      return `Devise globale mise à jour en temps réel : ${nextName} (${nextSymbol}).`;
+    }
+
+    if (payload.actionType === 'create_ai_agent') {
+      const id = makeSafeId('agt');
+      const name = (p.name || 'Agent Exécutif Sonora').slice(0, 100);
+      const rawDomain = String(p.domain || '').toLowerCase();
+      const domainAliases: Record<string, AiCatalogDomain> = {
+        branding: 'ui_brand',
+        ui_brand: 'ui_brand',
+        catalogs: 'media',
+        charts: 'media',
+        publications: 'media',
+        live: 'media',
+        media: 'media',
+        economy: 'economy',
+        plans: 'plans',
+        awards: 'awards',
+        ads: 'ads',
+        messaging: 'support',
+        support: 'support',
+        moderation: 'moderation',
+      };
+      const domain: AiCatalogDomain = domainAliases[rawDomain] ?? 'support';
+      await handleSaveAiCatalogAgent(
+        {
+          id,
+          name,
+          roleTitle: (p.mission || 'Agent autonome créé par ordre vocal').slice(0, 120),
+          description: (p.mission || 'Agent déployé en temps réel depuis IA Suprême.').slice(0, 400),
+          domain,
+          watchedDomains: [domain],
+          directive: (p.mission || 'Surveiller et appliquer les instructions du fondateur.').slice(0, 600),
+          mode: 'realtime',
+          priority: 'high',
+          enabled: true,
+          autoApply: true,
+          version: 1,
+          appliedCount: 0,
+          createdByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+        },
+        `${payload.sourceLabel} : déploiement de l’agent « ${name} ».`
+      );
+      return `Agent IA « ${name} » ajouté et activé dans le catalogue.`;
+    }
+
+    if (payload.actionType === 'create_catalog') {
+      const id = makeSafeId('cat');
+      const title = (p.title || 'Sélection Spéciale Sonora').slice(0, 100);
+      await handleSaveCatalog({
+        id,
+        title,
+        description: (p.description || 'Catalogue généré en temps réel par IA Suprême.').slice(0, 400),
+        category: (p.genre || 'Découverte').slice(0, 60),
+        trackIds: tracks.slice(0, 8).map((t) => t.id),
+        isActive: true,
+        sortOrder: catalogs.length + 1,
+      });
+      return `Catalogue musical « ${title} » créé et affiché sur la plateforme.`;
+    }
+
+    if (payload.actionType === 'toggle_autopilot') {
+      const nextEnabled = Boolean(p.enabled ?? true);
+      await handleSaveAutopilot({
+        ...autopilot,
+        autopilotEnabled: nextEnabled,
+      });
+      return `Pilote automatique des agents ${nextEnabled ? 'activé' : 'mis en pause'}.`;
+    }
+
+    return 'Aucune action directe à exécuter (spécification sauvegardée dans le catalogue privé).';
+  };
+
+  // ---------- PARTIE 7 : SON-ENGINE-004 (CONTROL ENGINE & DEVELOPMENT ENGINE) ----------
+
+  useEffect(() => {
+    const c = controlEngineDoc?.colors;
+    if (!c) return;
+    const root = document.documentElement;
+    if (c.primaryColor) root.style.setProperty('--sonora-primary', c.primaryColor);
+    if (c.secondaryColor) root.style.setProperty('--sonora-secondary', c.secondaryColor);
+    if (c.accentColor) root.style.setProperty('--sonora-accent', c.accentColor);
+    if (c.surfaceBgColor) root.style.setProperty('--sonora-surface', c.surfaceBgColor);
+    if (c.textColor) root.style.setProperty('--sonora-text', c.textColor);
+  }, [controlEngineDoc?.colors]);
+
+  const DEFAULT_CONTROL_PERMISSIONS: ControlEngineSnapshot['permissions'] = {
+    super_admin: {
+      canEditBranding: true,
+      canEditPricing: true,
+      canEditAdsAndEvents: true,
+      canEditMenusAndFlags: true,
+      canValidateControl: true,
+      canPublishControl: true,
+      canRollbackControl: true,
+      canProposeDevChange: true,
+      canApproveDevChange: true,
+    },
+    finance_agent: {
+      canEditBranding: false,
+      canEditPricing: true,
+      canEditAdsAndEvents: false,
+      canEditMenusAndFlags: false,
+      canValidateControl: false,
+      canPublishControl: false,
+      canRollbackControl: false,
+      canProposeDevChange: false,
+      canApproveDevChange: false,
+    },
+    support_moderator: {
+      canEditBranding: false,
+      canEditPricing: false,
+      canEditAdsAndEvents: true,
+      canEditMenusAndFlags: false,
+      canValidateControl: false,
+      canPublishControl: false,
+      canRollbackControl: false,
+      canProposeDevChange: false,
+      canApproveDevChange: false,
+    },
+  };
+
+  const liveControlSnapshot: ControlEngineSnapshot = useMemo(() => {
+    return {
+      brandName: brand.brandName || 'Sonora',
+      tagline: brand.tagline || 'La scène musicale africaine en direct',
+      logoDataUrl: brand.logoDataUrl,
+      logoBgColor: brand.logoBgColor || '#9333EA',
+      logoIconColor: brand.logoIconColor || '#FFFFFF',
+      logoShape: brand.logoShape || 'rounded',
+      logoIcon: brand.logoIcon || 'music',
+      heroBannerDataUrl: heroBanner?.bannerDataUrl,
+      colors: controlEngineDoc?.colors || {
+        primaryColor: '#9333EA',
+        secondaryColor: '#EC4899',
+        accentColor: '#C084FC',
+        surfaceBgColor: '#120D22',
+        textColor: '#FFFFFF',
+      },
+      heroKicker: heroBanner?.kicker || 'NOUVEAUTÉS & SÉLECTION',
+      heroHeadline: heroBanner?.headline || 'Écoutez la nouvelle vague musicale',
+      heroSubtitle: heroBanner?.subtitle || 'Découvrez les meilleurs titres, clips, directs et talents du moment.',
+      heroCtaLabel: heroBanner?.ctaLabel || 'Explorer',
+      supportNote: paymentConfig.supportNote || 'Validation manuelle et sécurisée par nos agents.',
+      menus: controlEngineDoc?.menus || [
+        { id: 'home', label: 'Accueil', enabled: true, sortOrder: 1 },
+        { id: 'explore', label: 'Découvrir', enabled: true, sortOrder: 2 },
+        { id: 'library', label: 'Bibliothèque', enabled: true, sortOrder: 3 },
+        { id: 'messages', label: 'Messages', enabled: true, sortOrder: 4 },
+        { id: 'offers', label: 'Offres', enabled: true, sortOrder: 5 },
+      ],
+      featuredCategories:
+        controlEngineDoc?.featuredCategories ||
+        musicStyles.filter((s) => s.isActive).slice(0, 8).map((s) => s.name),
+      activeCatalogCount: catalogs.filter((c) => c.isActive).length,
+      currencyName: paymentConfig.currencyName || 'Franc CFA',
+      currencySymbol: paymentConfig.currencySymbol || 'FCFA',
+      minTrackPrice: commerceConfig.minTrackPrice ?? 0,
+      maxTrackPrice: commerceConfig.maxTrackPrice ?? 500000,
+      processingFeePct: commerceConfig.processingFeePct ?? 5,
+      activePlanCount: plans.filter((p) => p.isActive).length,
+      permissions: controlEngineDoc?.permissions || DEFAULT_CONTROL_PERMISSIONS,
+      featureFlags: controlEngineDoc?.featureFlags || {
+        promoLaunchScreenEnabled: true,
+        imageAdsEnabled: true,
+        videoAdsEnabled: true,
+        messagingEnabled: true,
+        artistStudioEnabled: true,
+        liveShowsEnabled: true,
+        awardsEnabled: true,
+        subscriptionsEnabled: true,
+        offlinePwaBannerEnabled: true,
+      },
+      displaySettings: controlEngineDoc?.displaySettings || {
+        promoLaunchSkipAfterSec: 5,
+        promoImageDurationSec: 8,
+        homeFeaturedLimit: 8,
+        dailyChartRefreshEnabled: true,
+        compactMobileCards: false,
+        showSponsorBadgeOnAds: true,
+      },
+    };
+  }, [brand, heroBanner, paymentConfig, commerceConfig, catalogs, plans, musicStyles, controlEngineDoc]);
+
+  const handleRefreshControlLive = async () => {
+    try {
+      const snap = await getDoc(doc(db, 'appConfig', 'controlEngine'));
+      if (snap.exists()) {
+        const cd = snap.data() as Record<string, unknown>;
+        setControlEngineDoc({
+          colors: cd.colors as ControlEngineSnapshot['colors'] | undefined,
+          menus: cd.menus as ControlEngineSnapshot['menus'] | undefined,
+          featuredCategories: cd.featuredCategories as string[] | undefined,
+          permissions: cd.permissions as ControlEngineSnapshot['permissions'] | undefined,
+          featureFlags: cd.featureFlags as ControlEngineSnapshot['featureFlags'] | undefined,
+          displaySettings: cd.displaySettings as ControlEngineSnapshot['displaySettings'] | undefined,
+          activeVersionId: typeof cd.activeVersionId === 'string' ? cd.activeVersionId : undefined,
+          activeVersionNumber: typeof cd.activeVersionNumber === 'number' ? cd.activeVersionNumber : undefined,
+        });
+      }
+    } catch {
+      // keep existing live snapshot
+    }
+  };
+
+  const handleSaveControlDraft = async (
+    label: string,
+    summary: string,
+    snapshot: ControlEngineSnapshot,
+    changedSections: string[]
+  ): Promise<ControlEngineVersionRecord> => {
+    if (!isAdmin || !user) throw new Error('Accès réservé à l’administration.');
+    const nextNum =
+      controlEngineVersions.reduce((max, v) => Math.max(max, v.versionNumber || 0), 0) + 1;
+    const id = makeSafeId('ctrl_v');
+    const cleanRecord: ControlEngineVersionRecord = {
+      id,
+      versionNumber: nextNum,
+      label: label.slice(0, 160),
+      summary: summary.slice(0, 500),
+      status: 'DRAFT',
+      snapshot,
+      changedSections,
+      createdByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+    };
+    await setDoc(doc(db, 'controlEngineVersions', id), {
+      ...stripUndefined(cleanRecord as unknown as Record<string, unknown>),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'CONTROL_DRAFT_SAVED',
+      targetType: 'control_engine',
+      targetId: id,
+      summary: `Brouillon v${nextNum} enregistré : ${label.slice(0, 120)}`,
+    });
+    return cleanRecord;
+  };
+
+  const handleMarkControlPreviewed = async (versionId: string) => {
+    if (!isAdmin || !user) return;
+    await updateDoc(doc(db, 'controlEngineVersions', versionId), {
+      status: 'PREVIEWED',
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleValidateControlVersion = async (
+    versionId: string,
+    passed: boolean,
+    errors: string[],
+    changedSections: string[]
+  ) => {
+    if (!isAdmin || !user) return;
+    await updateDoc(doc(db, 'controlEngineVersions', versionId), {
+      status: passed ? 'VALIDATED' : 'DRAFT',
+      validationErrors: errors,
+      changedSections,
+      validatedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      validatedAt: new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: passed ? 'CONTROL_VERSION_VALIDATED' : 'CONTROL_VALIDATION_FAILED',
+      targetType: 'control_engine',
+      targetId: versionId,
+      summary: passed
+        ? `Version Control Engine validée (${versionId}).`
+        : `Validation refusée (${errors.length} erreur(s)).`,
+    });
+  };
+
+  const applyControlSnapshotLive = async (
+    snapshot: ControlEngineSnapshot,
+    versionId: string,
+    versionNumber: number,
+    isRollback: boolean
+  ) => {
+    if (!isAdmin || !user) throw new Error('Accès réservé à l’administration.');
+    const nowIso = new Date().toISOString();
+
+    await Promise.all([
+      setDoc(
+        doc(db, 'appConfig', 'branding'),
+        stripUndefined({
+          ...brand,
+          brandName: snapshot.brandName,
+          tagline: snapshot.tagline,
+          logoDataUrl: snapshot.logoDataUrl,
+          logoBgColor: snapshot.logoBgColor,
+          logoIconColor: snapshot.logoIconColor,
+          logoShape: snapshot.logoShape,
+          logoIcon: snapshot.logoIcon,
+          updatedAt: serverTimestamp(),
+        } as Record<string, unknown>)
+      ),
+      setDoc(
+        doc(db, 'appConfig', 'heroBanner'),
+        stripUndefined({
+          kicker: snapshot.heroKicker,
+          headline: snapshot.heroHeadline,
+          subtitle: snapshot.heroSubtitle,
+          ctaLabel: snapshot.heroCtaLabel,
+          bannerDataUrl: snapshot.heroBannerDataUrl,
+          updatedAt: serverTimestamp(),
+        } as Record<string, unknown>)
+      ),
+      setDoc(
+        doc(db, 'appConfig', 'payments'),
+        stripUndefined({
+          ...paymentConfig,
+          currencyName: snapshot.currencyName,
+          currencySymbol: snapshot.currencySymbol,
+          supportNote: snapshot.supportNote,
+          updatedAt: serverTimestamp(),
+        } as Record<string, unknown>)
+      ),
+      setDoc(
+        doc(db, 'appConfig', 'controlEngine'),
+        stripUndefined({
+          colors: snapshot.colors,
+          menus: snapshot.menus,
+          featuredCategories: snapshot.featuredCategories,
+          permissions: snapshot.permissions,
+          featureFlags: snapshot.featureFlags,
+          displaySettings: snapshot.displaySettings,
+          activeVersionId: versionId,
+          activeVersionNumber: versionNumber,
+          updatedAt: serverTimestamp(),
+        } as Record<string, unknown>)
+      ),
+    ]);
+
+    setBrand((prev) => ({
+      ...prev,
+      brandName: snapshot.brandName,
+      tagline: snapshot.tagline,
+      logoDataUrl: snapshot.logoDataUrl,
+      logoBgColor: snapshot.logoBgColor,
+      logoIconColor: snapshot.logoIconColor,
+      logoShape: snapshot.logoShape,
+      logoIcon: snapshot.logoIcon,
+    }));
+    setHeroBanner({
+      kicker: snapshot.heroKicker,
+      headline: snapshot.heroHeadline,
+      subtitle: snapshot.heroSubtitle,
+      ctaLabel: snapshot.heroCtaLabel,
+      bannerDataUrl: snapshot.heroBannerDataUrl,
+    });
+    setPaymentConfig((prev) => ({
+      ...prev,
+      currencyName: snapshot.currencyName,
+      currencySymbol: snapshot.currencySymbol,
+      supportNote: snapshot.supportNote,
+    }));
+    setControlEngineDoc({
+      colors: snapshot.colors,
+      menus: snapshot.menus,
+      featuredCategories: snapshot.featuredCategories,
+      permissions: snapshot.permissions,
+      featureFlags: snapshot.featureFlags,
+      displaySettings: snapshot.displaySettings,
+      activeVersionId: versionId,
+      activeVersionNumber: versionNumber,
+    });
+
+    await updateDoc(doc(db, 'controlEngineVersions', versionId), {
+      status: isRollback ? 'ROLLED_BACK' : 'PUBLISHED',
+      publishedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      publishedAt: nowIso,
+      updatedAt: serverTimestamp(),
+    });
+
+    const relId = makeSafeId('rel_ctrl');
+    await setDoc(doc(db, 'sonoraReleases', relId), {
+      id: relId,
+      engineType: 'control',
+      releaseTag: `CTRL-v${versionNumber}${isRollback ? '-RB' : ''}`,
+      title: isRollback ? `Rollback vers v${versionNumber}` : `Publication Control Engine v${versionNumber}`,
+      summary: `Application en direct dans appConfig (${snapshot.brandName}, ${snapshot.currencySymbol}).`,
+      sourceVersionId: versionId,
+      status: isRollback ? 'ROLLED_BACK' : 'PUBLISHED',
+      isLiveInProduction: true,
+      approvedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      createdAt: serverTimestamp(),
+    });
+
+    await appendAuditLog({
+      action: isRollback ? 'CONTROL_ENGINE_ROLLBACK' : 'CONTROL_ENGINE_PUBLISHED',
+      targetType: 'control_engine',
+      targetId: versionId,
+      summary: `${isRollback ? 'Rollback' : 'Publication live'} Control Engine v${versionNumber}.`,
+    });
+  };
+
+  const handlePublishControlVersion = async (version: ControlEngineVersionRecord) => {
+    await applyControlSnapshotLive(version.snapshot, version.id, version.versionNumber, false);
+  };
+
+  const handleRollbackControlVersion = async (version: ControlEngineVersionRecord) => {
+    await applyControlSnapshotLive(version.snapshot, version.id, version.versionNumber, true);
+  };
+
+  const handleRejectControlVersion = async (versionId: string, reason: string) => {
+    if (!isAdmin || !user) return;
+    await updateDoc(doc(db, 'controlEngineVersions', versionId), {
+      status: 'REJECTED',
+      rejectionReason: reason.slice(0, 400),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'CONTROL_VERSION_REJECTED',
+      targetType: 'control_engine',
+      targetId: versionId,
+      summary: `Version refusée : ${reason.slice(0, 140)}`,
+    });
+  };
+
+  const handleCreateDevChange = async (payload: {
+    title: string;
+    reason: string;
+    moduleName: string;
+    riskLevel: DevChangeRecord['riskLevel'];
+    affectedFiles: string[];
+    patchSummary: string;
+    patchDiff: string;
+    identifiedRisks: string[];
+    rollbackPlan: string;
+  }): Promise<DevChangeRecord> => {
+    if (!isAdmin || !user) throw new Error('Accès réservé à l’administration.');
+    const id = makeSafeId('dev_chg');
+    const codeNum = devChanges.length + 1;
+    const nowIso = new Date().toISOString();
+    const record: DevChangeRecord = {
+      id,
+      changeCode: `DEV-${String(codeNum).padStart(3, '0')}`,
+      title: payload.title.slice(0, 180),
+      reason: payload.reason.slice(0, 2000),
+      moduleName: payload.moduleName.slice(0, 80),
+      riskLevel: payload.riskLevel,
+      status: 'CHANGE_REQUESTED',
+      affectedFiles: payload.affectedFiles.slice(0, 20),
+      patchSummary: payload.patchSummary.slice(0, 600),
+      patchDiff: payload.patchDiff.slice(0, 12000),
+      identifiedRisks: payload.identifiedRisks.slice(0, 12),
+      testResults: [],
+      errors: [],
+      rollbackPlan: payload.rollbackPlan.slice(0, 600),
+      founderDecision: 'pending',
+      isLiveDeployed: false,
+      requestedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      statusHistory: [
+        {
+          status: 'CHANGE_REQUESTED',
+          actorEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+          note: 'Demande de modification technique créée.',
+          at: nowIso,
+        },
+      ],
+    };
+    await setDoc(doc(db, 'developmentChanges', id), {
+      ...stripUndefined(record as unknown as Record<string, unknown>),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'DEV_CHANGE_REQUESTED',
+      targetType: 'dev_engine',
+      targetId: id,
+      summary: `${record.changeCode} : ${record.title.slice(0, 120)}`,
+    });
+    return record;
+  };
+
+  const handleUpdateDevChange = async (
+    id: string,
+    patch: Partial<DevChangeRecord>,
+    historyNote: string
+  ) => {
+    if (!isAdmin || !user) return;
+    const existing = devChanges.find((c) => c.id === id);
+    const nextStatus = patch.status || existing?.status || 'ANALYSIS';
+    const nextHistory = [
+      ...(existing?.statusHistory || []),
+      {
+        status: nextStatus,
+        actorEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+        note: historyNote.slice(0, 240),
+        at: new Date().toISOString(),
+      },
+    ].slice(-30);
+    await updateDoc(doc(db, 'developmentChanges', id), {
+      ...stripUndefined(patch as unknown as Record<string, unknown>),
+      statusHistory: nextHistory,
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: `DEV_CHANGE_${nextStatus}`,
+      targetType: 'dev_engine',
+      targetId: id,
+      summary: `${existing?.changeCode || id} → ${nextStatus} : ${historyNote.slice(0, 120)}`,
+    });
+  };
+
+  const handleRecordDevRelease = async (
+    change: DevChangeRecord,
+    status: SonoraReleaseRecord['status'],
+    notes: string
+  ) => {
+    if (!isAdmin || !user) return;
+    const relId = makeSafeId('rel_dev');
+    await setDoc(doc(db, 'sonoraReleases', relId), {
+      id: relId,
+      engineType: 'development',
+      releaseTag: change.changeCode,
+      title: change.title.slice(0, 160),
+      summary: change.patchSummary.slice(0, 300),
+      sourceVersionId: change.id,
+      status,
+      isLiveInProduction: status === 'PUBLISHED',
+      approvedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      notes: notes.slice(0, 300),
+      createdAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'DEV_RELEASE_RECORDED',
+      targetType: 'release',
+      targetId: relId,
+      summary: `Release technique ${change.changeCode} (${status}).`,
+    });
+  };
+
+  // ---------- PARTIE 8 : SON-RELEASE-DESIGN-004, WALLPAPERS, PROMO PRODUCTS & ORCHESTRATOR ----------
+
+  const handleCreateRelease = async (payload: {
+    title: string;
+    summary: string;
+    category: ReleaseCategory;
+    changesList: string[];
+  }): Promise<SonoraReleaseRecord> => {
+    if (!isAdmin || !user) throw new Error('Action réservée à la direction.');
+    const relId = makeSafeId('rel');
+    const prefix =
+      payload.category === 'source_code'
+        ? 'CODE'
+        : payload.category === 'config'
+        ? 'CFG'
+        : 'CNT';
+    const tag = `${prefix}-v${sonoraReleases.length + 1}.${new Date().getDate()}`;
+    const actor = (user.email || ADMIN_EMAIL).slice(0, 180);
+    const record: SonoraReleaseRecord = {
+      id: relId,
+      engineType:
+        payload.category === 'source_code'
+          ? 'development'
+          : payload.category === 'config'
+          ? 'control'
+          : 'content',
+      category: payload.category,
+      releaseTag: tag,
+      title: payload.title.slice(0, 160),
+      summary: payload.summary.slice(0, 400),
+      sourceVersionId: relId,
+      status: 'DRAFT',
+      isLiveInProduction: false,
+      approvedByEmail: actor,
+      changesList: payload.changesList.slice(0, 30),
+      validationHistory: [
+        {
+          action: 'DRAFT_CREATED',
+          actorEmail: actor,
+          note: `Création de la version (${payload.category}).`,
+          at: new Date().toISOString(),
+        },
+      ],
+    };
+    await setDoc(doc(db, 'sonoraReleases', relId), {
+      ...stripUndefined(record as unknown as Record<string, unknown>),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'RELEASE_CREATED',
+      targetType: 'release',
+      targetId: relId,
+      summary: `Release ${tag} (${payload.category}) créée : ${payload.title}.`,
+    });
+    showToast(`Version ${tag} créée.`);
+    return record;
+  };
+
+  const handleUpdateReleaseStatus = async (
+    release: SonoraReleaseRecord,
+    nextStatus: ReleaseStatus,
+    note: string,
+    extra?: Partial<SonoraReleaseRecord>
+  ) => {
+    if (!isAdmin || !user) return;
+    const actor = (user.email || ADMIN_EMAIL).slice(0, 180);
+    const history = [
+      ...(release.validationHistory || []),
+      {
+        action: `STATUS_${nextStatus}`,
+        actorEmail: actor,
+        note: (note || `Passage vers ${nextStatus}`).slice(0, 300),
+        at: new Date().toISOString(),
+      },
+    ].slice(-30);
+    await updateDoc(doc(db, 'sonoraReleases', release.id), {
+      ...stripUndefined((extra || {}) as Record<string, unknown>),
+      status: nextStatus,
+      isLiveInProduction: nextStatus === 'PUBLISHED',
+      approvedByEmail: actor,
+      notes: (note || release.notes || '').slice(0, 300),
+      validationHistory: history,
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: `RELEASE_${nextStatus}`,
+      targetType: 'release',
+      targetId: release.id,
+      summary: `Release ${release.releaseTag} → ${nextStatus} : ${note.slice(0, 120)}`,
+    });
+    showToast(`Release ${release.releaseTag} passée à ${nextStatus}.`);
+  };
+
+  const handleRollbackRelease = async (release: SonoraReleaseRecord) => {
+    if (!isAdmin || !user) return;
+    if (release.designSnapshot) {
+      const cleanSnap = stripUndefined(
+        release.designSnapshot as unknown as Record<string, unknown>
+      );
+      await setDoc(doc(db, 'appConfig', 'designSystem'), {
+        ...cleanSnap,
+        updatedAt: serverTimestamp(),
+      });
+      setDesignSystemTokens(release.designSnapshot);
+    }
+    await handleUpdateReleaseStatus(
+      release,
+      'ROLLED_BACK',
+      release.designSnapshot
+        ? 'Restauration de la version précédente du Design System.'
+        : 'Rollback enregistré dans SONORA_RELEASE_MANAGER.'
+    );
+  };
+
+  const handlePublishDesignTokens = async (nextTokens: DesignSystemTokens, note: string) => {
+    if (!isAdmin || !user) return;
+    const actor = (user.email || ADMIN_EMAIL).slice(0, 180);
+    const merged: DesignSystemTokens = {
+      ...nextTokens,
+      founderApproved: isPrimaryAdminAccount ? true : nextTokens.founderApproved,
+      updatedByEmail: actor,
+    };
+    await setDoc(doc(db, 'appConfig', 'designSystem'), {
+      ...stripUndefined(merged as unknown as Record<string, unknown>),
+      updatedAt: serverTimestamp(),
+    });
+    setDesignSystemTokens(merged);
+
+    const relId = makeSafeId('rel_ds');
+    await setDoc(doc(db, 'sonoraReleases', relId), {
+      id: relId,
+      engineType: 'design_system',
+      category: 'config',
+      releaseTag: `DS-v${merged.version}`,
+      title: `Design System v${merged.version}`,
+      summary: (note || 'Mise à jour des tokens globaux du Design System.').slice(0, 300),
+      sourceVersionId: relId,
+      status: 'PUBLISHED',
+      isLiveInProduction: true,
+      approvedByEmail: actor,
+      designSnapshot: stripUndefined(merged as unknown as Record<string, unknown>),
+      changesList: [
+        `Couleur primaire : ${merged.primaryColor}`,
+        `Secondaire : ${merged.secondaryColor}`,
+        `Surface : ${merged.surfaceColor}`,
+        `Taille boutons : ${merged.buttonSize}`,
+        `Grille : ${merged.mobileCols}/${merged.tabletCols}/${merged.desktopCols} col.`,
+      ],
+      validationHistory: [
+        {
+          action: 'DESIGN_TOKENS_PUBLISHED',
+          actorEmail: actor,
+          note: (note || 'Publication directe des tokens CSS.').slice(0, 240),
+          at: new Date().toISOString(),
+        },
+      ],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await appendAuditLog({
+      action: 'DESIGN_SYSTEM_PUBLISHED',
+      targetType: 'design_system',
+      targetId: relId,
+      summary: `Design System v${merged.version} appliqué en direct.`,
+    });
+    showToast(`Design System v${merged.version} appliqué en temps réel !`);
+  };
+
+  const handleSaveDesignComponent = async (
+    comp: Omit<DesignSystemComponentRecord, 'updatedAt'>
+  ) => {
+    if (!isAdmin || !user) return;
+    await setDoc(doc(db, 'designSystemComponents', comp.id), {
+      ...stripUndefined({
+        ...comp,
+        updatedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      } as unknown as Record<string, unknown>),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'DESIGN_COMPONENT_SAVED',
+      targetType: 'design_system',
+      targetId: comp.id,
+      summary: `Composant « ${comp.name} » v${comp.version} (${comp.status}) enregistré.`,
+    });
+    showToast(`Composant « ${comp.name} » enregistré.`);
+  };
+
+  const handleDeprecateDesignComponent = async (
+    comp: DesignSystemComponentRecord,
+    reason: string
+  ) => {
+    if (!isAdmin || !user) return;
+    await updateDoc(doc(db, 'designSystemComponents', comp.id), {
+      status: 'deprecated',
+      deprecationNote: reason.slice(0, 300),
+      updatedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      updatedAt: serverTimestamp(),
+    });
+    await appendAuditLog({
+      action: 'DESIGN_COMPONENT_DEPRECATED',
+      targetType: 'design_system',
+      targetId: comp.id,
+      summary: `Composant « ${comp.name} » marqué obsolète : ${reason.slice(0, 160)}`,
+    });
+    showToast(`Composant « ${comp.name} » déprécié (historique conservé).`);
+  };
+
+  const handleSaveWallpaper = async (cfg: AppWallpaperConfig) => {
+    if (!isAdmin || !user) return;
+    const clean: AppWallpaperConfig = {
+      ...cfg,
+      updatedByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+    };
+    await setDoc(doc(db, 'appConfig', 'wallpapers'), {
+      ...stripUndefined(clean as unknown as Record<string, unknown>),
+      updatedAt: serverTimestamp(),
+    });
+    setAppWallpaper(clean);
+    await appendAuditLog({
+      action: 'APP_WALLPAPER_UPDATED',
+      targetType: 'wallpaper',
+      targetId: 'wallpapers',
+      summary: `Fond d’écran global ${clean.enabled ? 'activé' : 'désactivé'} (${clean.characterLabel || 'personnalisé'}).`,
+    });
+    showToast(clean.enabled ? 'Fond d’écran appliqué en temps réel !' : 'Fond d’écran désactivé.');
+  };
+
+  const handleSavePromoProduct = async (item: Omit<PromoProductItem, 'updatedAt'>) => {
+    if (!isAdmin || !user) return;
+    await setDoc(doc(db, 'promoProducts', item.id), {
+      ...stripUndefined(item as unknown as Record<string, unknown>),
+      updatedAt: serverTimestamp(),
+    });
+    setPromoProducts((prev) => {
+      const next = [...prev.filter((p) => p.id !== item.id), item];
+      next.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      return next;
+    });
+    await appendAuditLog({
+      action: 'PROMO_PRODUCT_SAVED',
+      targetType: 'promo_product',
+      targetId: item.id,
+      summary: `Produit promo « ${item.title} » (${item.isActive ? 'actif' : 'masqué'}) enregistré.`,
+    });
+    showToast(`Produit « ${item.title} » publié dans le catalogue.`);
+  };
+
+  const handleDeletePromoProduct = async (id: string) => {
+    if (!isAdmin) return;
+    await deleteDoc(doc(db, 'promoProducts', id));
+    setPromoProducts((prev) => prev.filter((p) => p.id !== id));
+    await appendAuditLog({
+      action: 'PROMO_PRODUCT_DELETED',
+      targetType: 'promo_product',
+      targetId: id,
+      summary: `Produit promotionnel supprimé (${id}).`,
+    });
+    showToast('Produit promotionnel retiré.');
+  };
+
+  const handleSpawnSectorAgent = async (agent: {
+    name: string;
+    domain: string;
+    roleTitle: string;
+    mission: string;
+  }) => {
+    if (!isAdmin || !user) return;
+    const rawDomain = agent.domain.toLowerCase().trim();
+    const domainAliases: Record<string, AiCatalogDomain> = {
+      ui_brand: 'ui_brand',
+      branding: 'ui_brand',
+      design: 'ui_brand',
+      wallpaper: 'ui_brand',
+      economy: 'economy',
+      finance: 'economy',
+      payment: 'economy',
+      paiement: 'economy',
+      plans: 'plans',
+      awards: 'awards',
+      trophies: 'awards',
+      ads: 'ads',
+      promo: 'ads',
+      publicite: 'ads',
+      media: 'media',
+      catalogs: 'media',
+      charts: 'media',
+      live: 'media',
+      support: 'support',
+      messaging: 'support',
+      moderation: 'moderation',
+    };
+    const mappedDomain: AiCatalogDomain = domainAliases[rawDomain] ?? 'media';
+    const id = makeSafeId('agt_sec');
+    await handleSaveAiCatalogAgent(
+      {
+        id,
+        name: agent.name.slice(0, 100),
+        roleTitle: (agent.roleTitle || `Responsable secteur ${agent.domain}`).slice(0, 120),
+        description: (agent.mission || `Agent dédié au secteur ${agent.domain}.`).slice(0, 400),
+        domain: mappedDomain,
+        watchedDomains: [mappedDomain],
+        directive: (agent.mission || `Piloter et optimiser le secteur ${agent.domain}.`).slice(0, 600),
+        mode: 'realtime',
+        priority: 'high',
+        enabled: true,
+        autoApply: true,
+        version: 1,
+        appliedCount: 0,
+        createdByEmail: (user.email || ADMIN_EMAIL).slice(0, 180),
+      },
+      `Orchestrateur Suprême : création automatique de l’agent « ${agent.name} » (${agent.domain}).`
+    );
+  };
+
+  const handleOrchestratorDirectAction = async (
+    actionType: string,
+    payload: Record<string, unknown>
+  ): Promise<string> => {
+    if (!isAdmin || !user) throw new Error('Action réservée à la direction.');
+    if (actionType === 'update_payment_workflow') {
+      const nextMode =
+        payload.workflowMode === 'hybrid_fast' ? 'hybrid_fast' : 'manual_deposit';
+      await handleSavePaymentConfig({
+        ...paymentConfig,
+        workflowMode: nextMode,
+      });
+      return `Mode de paiement mis à jour en temps réel : ${nextMode === 'hybrid_fast' ? 'Validation rapide hybride' : 'Dépôt manuel avec preuve'}.`;
+    }
+    const mappedAction = (
+      [
+        'update_currency',
+        'create_announcement',
+        'create_event',
+        'create_catalog',
+        'toggle_autopilot',
+      ].includes(actionType)
+        ? actionType
+        : 'none'
+    ) as SupremeAiActionType;
+    return handleExecuteSupremeAction({
+      actionType: mappedAction,
+      actionPayload: payload as SupremeActionPayload,
+      sourceLabel: 'Orchestrateur Suprême',
+    });
   };
 
   // ---------- SON-INTERFACE-MEDIA-004 HANDLERS ----------
@@ -5664,8 +7488,27 @@ function SonoraApp() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#090612] text-zinc-100 overflow-hidden">
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div className="relative h-screen w-screen flex flex-col bg-[#090612] text-zinc-100 overflow-hidden">
+      {appWallpaper.enabled && appWallpaper.imageDataUrl && (
+        <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+          <img
+            src={appWallpaper.imageDataUrl}
+            alt={appWallpaper.characterLabel || 'Fond d’écran Sonora'}
+            className="w-full h-full"
+            style={{
+              objectFit: appWallpaper.fitMode || 'cover',
+              objectPosition: appWallpaper.position || 'center',
+              filter: appWallpaper.blurPx > 0 ? `blur(${appWallpaper.blurPx}px)` : undefined,
+              transform: appWallpaper.blurPx > 0 ? 'scale(1.04)' : undefined,
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{ backgroundColor: `rgba(9, 6, 18, ${appWallpaper.overlayOpacity ?? 0.72})` }}
+          />
+        </div>
+      )}
+      <div className="relative z-10 flex-1 flex min-h-0 overflow-hidden">
         <Sidebar
           currentView={view}
           selectedPlaylistId={selectedPlaylistId}
@@ -5684,7 +7527,11 @@ function SonoraApp() {
           onOpenPublish={openPublishModal}
         />
 
-        <main className="flex-1 flex flex-col min-w-0 sonora-cosmic-bg lg:rounded-2xl lg:my-2 lg:mr-2 overflow-hidden border-l lg:border border-[#241B40]">
+        <main
+          className={`flex-1 flex flex-col min-w-0 lg:rounded-2xl lg:my-2 lg:mr-2 overflow-hidden border-l lg:border border-[#241B40] ${
+            appWallpaper.enabled && appWallpaper.imageDataUrl ? 'bg-transparent' : 'sonora-cosmic-bg'
+          }`}
+        >
           {/* Top Bar */}
           <header className="h-16 px-4 md:px-6 flex items-center justify-between gap-4 border-b border-[#241B40]/80 bg-[#0D081C]/90 backdrop-blur-md shrink-0 z-20">
             <div className="flex items-center gap-3 min-w-0">
@@ -5823,6 +7670,7 @@ function SonoraApp() {
                 liveShows={liveShows}
                 onOpenLive={() => navigate('live')}
                 onOpenMessages={() => navigate('messages')}
+                promoProducts={promoProducts}
               />
             )}
 
@@ -6022,8 +7870,27 @@ function SonoraApp() {
                 isAuthenticated={Boolean(user)}
                 messages={adminMessages}
                 currentUid={user?.uid}
+                currentDisplayName={userProfile?.displayName || user?.displayName || 'Membre Sonora'}
                 onSendMessage={handleUserSendMessage}
                 onRequireAuth={() => requireAuth('Connectez-vous pour échanger avec Sonora.')}
+                artists={DEFAULT_ARTISTS}
+                followedArtistIds={followedArtistIds}
+                conversations={conversations}
+                chatMessages={chatMessages}
+                supportTickets={supportTickets}
+                userBlocks={userBlocks}
+                artistMessagingSettings={artistMessagingSettings}
+                userNotifications={userNotifications}
+                onCreateConversation={handleCreateConversation}
+                onSendChatMessage={handleSendChatMessage}
+                onMarkConversationRead={handleMarkConversationRead}
+                onReportConversation={handleReportConversation}
+                onBlockUser={handleBlockUser}
+                onUnblockUser={handleUnblockUser}
+                onCreateSupportTicket={handleCreateSupportTicket}
+                onReplySupportTicket={handleReplySupportTicket}
+                onMarkNotificationRead={handleMarkUserNotificationRead}
+                onNotify={showToast}
               />
             )}
 
@@ -6105,7 +7972,9 @@ function SonoraApp() {
                 isAuthenticated={Boolean(user)}
                 isAdmin={isAdmin}
                 defaultArtistName={
-                  userProfile?.artistName || userProfile?.displayName || (isAdmin ? 'Sonora Officiel' : 'Artiste Sonora')
+                  isAdmin
+                    ? 'Sonora Studio'
+                    : userProfile?.artistName || userProfile?.displayName || 'Artiste Sonora'
                 }
                 allUsers={allUsers}
                 musicStyles={musicStyles}
@@ -6146,6 +8015,13 @@ function SonoraApp() {
                     (user?.uid && t.creatorUid === user.uid) ||
                     (user?.email && t.creatorEmail?.toLowerCase() === user.email.toLowerCase())
                 )}
+                artistMessagingSettings={
+                  user?.uid
+                    ? artistMessagingSettings.find((s) => s.artistUid === user.uid) || null
+                    : null
+                }
+                onSaveArtistMessagingSettings={handleSaveArtistMessagingSettings}
+                onUpdateProfilePhoto={handleUpdateProfilePhoto}
                 onOpenAuth={() => requireAuth()}
                 onSignOut={() => signOutUser()}
                 onOpenStudio={() => navigate('studio')}
@@ -6367,6 +8243,55 @@ function SonoraApp() {
                 onToggleHideLiveChat={handleToggleHideLiveChat}
                 onBlockLiveChatUser={handleBlockLiveChatUser}
                 onLogLiveModeration={handleLogLiveModeration}
+                messageReports={messageReports}
+                conversations={reportedConversations}
+                chatMessages={reportedChatMessages}
+                onAdminUpdateSupportTicket={handleAdminUpdateSupportTicket}
+                onAdminReplySupportTicket={handleAdminReplySupportTicket}
+                onAdminAddSupportInternalNote={handleAdminAddSupportInternalNote}
+                onAuditOpenReportedConversation={handleAuditOpenReportedConversation}
+                onUpdateMessageReportStatus={handleUpdateMessageReportStatus}
+                supremeFeatureRequests={supremeFeatureRequests}
+                voiceAgentConfig={voiceAgentConfig}
+                agentOrders={agentOrders}
+                onSaveSupremeFeature={handleSaveSupremeFeature}
+                onUpdateSupremeFeatureStatus={handleUpdateSupremeFeatureStatus}
+                onDeleteSupremeFeature={handleDeleteSupremeFeature}
+                onSaveVoiceAgentConfig={handleSaveVoiceAgentConfig}
+                onSaveAgentOrder={handleSaveAgentOrder}
+                onExecuteSupremeAction={handleExecuteSupremeAction}
+                isFounder={isPrimaryAdminAccount}
+                controlEngineSnapshot={liveControlSnapshot}
+                controlEngineVersions={controlEngineVersions}
+                devChanges={devChanges}
+                sonoraReleases={sonoraReleases}
+                activeControlVersionId={controlEngineDoc?.activeVersionId}
+                activeControlVersionNumber={controlEngineDoc?.activeVersionNumber}
+                onRefreshControlLive={handleRefreshControlLive}
+                onSaveControlDraft={handleSaveControlDraft}
+                onMarkControlPreviewed={handleMarkControlPreviewed}
+                onValidateControlVersion={handleValidateControlVersion}
+                onPublishControlVersion={handlePublishControlVersion}
+                onRejectControlVersion={handleRejectControlVersion}
+                onRollbackControlVersion={handleRollbackControlVersion}
+                onCreateDevChange={handleCreateDevChange}
+                onUpdateDevChange={handleUpdateDevChange}
+                onRecordDevRelease={handleRecordDevRelease}
+                designSystemTokens={designSystemTokens}
+                designSystemComponents={designSystemComponents}
+                appWallpaper={appWallpaper}
+                promoProducts={promoProducts}
+                onCreateRelease={handleCreateRelease}
+                onUpdateReleaseStatus={handleUpdateReleaseStatus}
+                onRollbackRelease={handleRollbackRelease}
+                onPublishDesignTokens={handlePublishDesignTokens}
+                onSaveDesignComponent={handleSaveDesignComponent}
+                onDeprecateDesignComponent={handleDeprecateDesignComponent}
+                onSaveWallpaper={handleSaveWallpaper}
+                onSavePromoProduct={handleSavePromoProduct}
+                onDeletePromoProduct={handleDeletePromoProduct}
+                onSpawnSectorAgent={handleSpawnSectorAgent}
+                onOrchestratorDirectAction={handleOrchestratorDirectAction}
                 onOpenPublishTrack={openPublishModal}
                 onSeedDefaults={seedDefaultsToFirestore}
                 onRequireAuth={() =>
@@ -6525,6 +8450,7 @@ function SonoraApp() {
         artist={selectedArtistProfile}
         tracks={tracks}
         promoVideos={promoVideos}
+        creatorTrophies={creatorTrophies}
         isFollowing={
           selectedArtistProfile ? followedArtistIds.includes(selectedArtistProfile.id) : false
         }
@@ -6589,7 +8515,11 @@ function SonoraApp() {
       {/* Publish Track Modal with dynamic 32+ styles & unlimited admin */}
       <PublishTrackModal
         isOpen={publishModalOpen}
-        defaultArtistName={userProfile?.artistName || userProfile?.displayName || 'Artiste Sonora'}
+        defaultArtistName={
+          isAdmin
+            ? 'Sonora Studio'
+            : userProfile?.artistName || userProfile?.displayName || 'Artiste Sonora'
+        }
         currencySymbol={paymentConfig.currencySymbol}
         minTrackPrice={commerceConfig.minTrackPrice}
         maxTrackPrice={commerceConfig.maxTrackPrice}
@@ -6710,6 +8640,7 @@ function SonoraApp() {
 
       {/* Launch / Interstitial ordered full-screen queue — NEVER interrupts active audio playback or active downloads */}
       {!launchAdDismissed &&
+        controlEngineDoc?.featureFlags?.promoLaunchScreenEnabled !== false &&
         !isPlaying &&
         activeDownloadCount === 0 &&
         launchPromoQueue.length > 0 && (

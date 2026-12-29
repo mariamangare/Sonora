@@ -110,14 +110,26 @@ export const CheckoutCatalogView: React.FC<CheckoutCatalogViewProps> = ({
 
   const handleCopyNumber = async () => {
     if (!selectedNetwork) return;
+    const text = selectedNetwork.accountNumber;
     try {
-      await navigator.clipboard.writeText(selectedNetwork.accountNumber);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(text);
     } catch {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // ignore
+      }
+      document.body.removeChild(ta);
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
   };
 
   const handleScreenshotChange = async (e: React.ChangeEvent<HTMLInputElement>) => {

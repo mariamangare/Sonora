@@ -23,6 +23,7 @@ import {
   MusicCatalog,
   MusicStyle,
   Playlist,
+  PromoProductItem,
   PromoVideo,
   SponsorAd,
   Track,
@@ -77,6 +78,7 @@ interface HomeViewProps {
   liveShows?: LiveShow[];
   onOpenLive?: () => void;
   onOpenMessages?: () => void;
+  promoProducts?: PromoProductItem[];
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -108,6 +110,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenAlbum,
   officialPublications = [],
   liveShows = [],
+  promoProducts = [],
   onOpenLive,
   onOpenMessages,
 }) => {
@@ -265,6 +268,69 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <Play className="w-4 h-4 fill-black" />
             {featuredLive.status === 'LIVE' ? 'Rejoindre le direct' : 'Voir le programme'}
           </button>
+        </section>
+      )}
+
+      {/* Catalogue Produits & Promotions (administré en direct par Sonora) */}
+      {promoProducts.filter((p) => p.isActive).length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-black text-white">Produits & Promotions</h2>
+            <span className="text-[11px] font-semibold text-amber-300">Sélection officielle</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {promoProducts
+              .filter((p) => p.isActive)
+              .slice(0, 6)
+              .map((item) => (
+                <div
+                  key={item.id}
+                  className="sonora-panel-framed overflow-hidden flex flex-col bg-[#140E26]/90"
+                >
+                  {item.imageDataUrl && (
+                    <img
+                      src={item.imageDataUrl}
+                      alt={item.title}
+                      className="w-full h-40 object-cover"
+                    />
+                  )}
+                  <div className="p-4 flex-1 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-white truncate">{item.title}</span>
+                      {item.badge && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold shrink-0">
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-purple-200/70">
+                      {item.category} · <span className="text-emerald-300 font-bold">{item.priceLabel}</span>
+                    </div>
+                    {item.description && (
+                      <p className="text-xs text-white/70 line-clamp-2">{item.description}</p>
+                    )}
+                    {item.targetUrl ? (
+                      <a
+                        href={item.targetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-auto pt-2 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-[#9333EA] to-[#EC4899] text-white text-xs font-bold hover:brightness-110 transition"
+                      >
+                        {item.ctaLabel || 'Découvrir'}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onOpenCharts}
+                        className="mt-auto pt-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition cursor-pointer"
+                      >
+                        {item.ctaLabel || 'Découvrir'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </div>
         </section>
       )}
 

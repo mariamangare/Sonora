@@ -8,9 +8,10 @@ import {
   Heart,
   Play,
   Share2,
+  Trophy,
   Video,
 } from 'lucide-react';
-import { ArtistProfile, PromoVideo, Track } from '../types';
+import { ArtistProfile, CreatorTrophyAward, PromoVideo, Track } from '../types';
 import { formatDuration } from '../utils/audioEngine';
 import { CoverArt } from './CoverArt';
 
@@ -18,6 +19,7 @@ interface ArtistProfileModalProps {
   artist: ArtistProfile | null;
   tracks: Track[];
   promoVideos: PromoVideo[];
+  creatorTrophies?: CreatorTrophyAward[];
   isFollowing: boolean;
   likedTrackIds: string[];
   downloadedTrackIds: string[];
@@ -38,6 +40,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
   artist,
   tracks,
   promoVideos,
+  creatorTrophies = [],
   isFollowing,
   likedTrackIds,
   downloadedTrackIds,
@@ -53,9 +56,17 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
   onOpenAlbum,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'titres' | 'albums' | 'videos' | 'apropos'>('titres');
+  const [tab, setTab] = useState<'titres' | 'albums' | 'videos' | 'trophees' | 'apropos'>('titres');
 
   if (!artist) return null;
+
+  const artistTrophies = creatorTrophies.filter(
+    (aw) =>
+      aw.publicShowcase !== false &&
+      (aw.creatorUid === artist.ownerUid ||
+        aw.creatorUid === artist.id ||
+        aw.creatorName.toLowerCase() === artist.name.toLowerCase())
+  );
 
   const artistTracks = tracks.filter(
     (t) =>
@@ -163,6 +174,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
               { id: 'titres', label: 'Titres' },
               { id: 'albums', label: 'Albums' },
               { id: 'videos', label: 'Vidéos' },
+              { id: 'trophees', label: `Trophées (${artistTrophies.length})` },
               { id: 'apropos', label: 'À propos' },
             ] as const
           ).map((item) => (
@@ -305,6 +317,50 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                     </div>
                   </div>
                 ))
+              )}
+            </div>
+          )}
+
+          {tab === 'trophees' && (
+            <div className="space-y-3">
+              {artistTrophies.length === 0 ? (
+                <p className="text-sm text-purple-200/55 py-8 text-center">
+                  Aucun trophée ou distinction affiché pour le moment.
+                </p>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-3.5">
+                  {artistTrophies.map((aw) => (
+                    <div
+                      key={aw.id}
+                      className="rounded-2xl border border-[#FFB800]/35 bg-[#16102A] overflow-hidden flex flex-col"
+                    >
+                      {aw.catalogCardDataUrl || aw.customImageDataUrl ? (
+                        <img
+                          src={aw.catalogCardDataUrl || aw.customImageDataUrl}
+                          alt={aw.trophyName}
+                          className="w-full h-48 object-cover bg-black"
+                        />
+                      ) : (
+                        <div className="w-full h-36 bg-gradient-to-br from-[#2C1F08] to-[#120D1F] flex items-center justify-center">
+                          <Trophy className="w-12 h-12 text-[#FFB800]" />
+                        </div>
+                      )}
+                      <div className="p-3.5 space-y-1">
+                        <p className="text-sm font-extrabold text-white">{aw.trophyName}</p>
+                        <p className="text-[11px] font-bold text-[#FFB800]">{aw.category}</p>
+                        <p className="text-xs text-purple-100/80 leading-relaxed">{aw.reason}</p>
+                        {aw.sponsorName && (
+                          <div className="pt-2 flex items-center gap-2 text-[10px] text-emerald-300 font-bold">
+                            {aw.sponsorLogoDataUrl && (
+                              <img src={aw.sponsorLogoDataUrl} alt={aw.sponsorName} className="w-5 h-5 rounded object-cover" />
+                            )}
+                            <span>Sponsor officiel : {aw.sponsorName}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}

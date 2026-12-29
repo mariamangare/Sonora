@@ -76,7 +76,7 @@ service cloud.firestore {
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'subscriptionStatus', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
-          'uid', 'displayName', 'email', 'photoURL', 'role', 'accountType',
+          'uid', 'displayName', 'email', 'photoURL', 'photoDataUrl', 'photoUpdatedAt', 'role', 'accountType',
           'artistName', 'artistBio', 'artistBannerUrl', 'publicInfo',
           'artistVerified', 'verificationStatus',
           'activePlanId', 'activePlanName', 'activeFeatures', 'activeLimits',
@@ -86,12 +86,15 @@ service cloud.firestore {
           'purchasedTrackIds', 'recentlyPlayedIds',
           'country', 'city', 'ageGroup', 'isMonetized', 'notificationsEnabled',
           'dataSaver', 'audioQualityPref', 'language', 'isSuspended', 'suspendedReason',
-          'isBlocked', 'blockedReason', 'createdAt', 'updatedAt'
+          'isBlocked', 'blockedReason', 'trophyHallTheme', 'trophyHallTitle', 'followerCount',
+          'createdAt', 'updatedAt'
         ]) &&
-        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.uid is string && data.uid == userId &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
         isStringOpt(data, 'photoURL', 500) &&
+        isStringOpt(data, 'photoDataUrl', 220000) &&
+        (!('photoUpdatedAt' in data) || data.photoUpdatedAt is timestamp) &&
         data.role in ['listener', 'artist', 'admin'] &&
         (!('accountType' in data) || data.accountType in ['listener', 'artist', 'producer', 'composer_rights', 'admin']) &&
         isStringOpt(data, 'artistName', 100) &&
@@ -125,6 +128,9 @@ service cloud.firestore {
         isStringOpt(data, 'suspendedReason', 300) &&
         isBoolOpt(data, 'isBlocked') &&
         isStringOpt(data, 'blockedReason', 300) &&
+        isStringOpt(data, 'trophyHallTheme', 40) &&
+        isStringOpt(data, 'trophyHallTitle', 100) &&
+        isNumberOpt(data, 'followerCount', 0, 100000000) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -148,7 +154,7 @@ service cloud.firestore {
           'placement', 'imageDataUrl', 'accentColor', 'budgetLabel',
           'isActive', 'sortOrder', 'updatedAt'
         ]) &&
-        data.id is string && data.id == sponsorId && isValidId(data.id) &&
+        data.id is string && data.id == sponsorId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
         data.sponsorName is string && data.sponsorName.size() >= 1 && data.sponsorName.size() <= 100 &&
         isStringOpt(data, 'description', 500) &&
@@ -169,7 +175,7 @@ service cloud.firestore {
           'id', 'name', 'category', 'description', 'accentColor',
           'isUpcoming', 'isActive', 'sortOrder', 'updatedAt'
         ]) &&
-        data.id is string && data.id == styleId && isValidId(data.id) &&
+        data.id is string && data.id == styleId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         isStringOpt(data, 'category', 60) &&
         isStringOpt(data, 'description', 260) &&
@@ -190,7 +196,7 @@ service cloud.firestore {
           'daysOfWeek', 'dailyStartHour', 'dailyEndHour', 'timezone', 'metrics',
           'isActive', 'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id == videoId && isValidId(data.id) &&
+        data.id is string && data.id == videoId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
         isStringOpt(data, 'description', 400) &&
         isStringOpt(data, 'category', 60) &&
@@ -227,7 +233,7 @@ service cloud.firestore {
           'id', 'userId', 'userEmail', 'userName', 'senderRole', 'senderUid',
           'senderName', 'body', 'readByAdmin', 'readByUser', 'createdAt'
         ]) &&
-        data.id is string && data.id == messageId && isValidId(data.id) &&
+        data.id is string && data.id == messageId &&
         data.userId is string && isValidId(data.userId) &&
         isStringOpt(data, 'userEmail', 180) &&
         isStringOpt(data, 'userName', 100) &&
@@ -251,7 +257,7 @@ service cloud.firestore {
           'proofImagePreview', 'agreedTerms', 'status', 'adminNote', 'suspensionReason',
           'reviewedBy', 'history', 'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id == verificationId && isValidId(data.id) &&
+        data.id is string && data.id == verificationId &&
         data.userId is string && isValidId(data.userId) &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
         data.stageName is string && data.stageName.size() >= 1 && data.stageName.size() <= 100 &&
@@ -277,7 +283,7 @@ service cloud.firestore {
     function isValidAiAgentLog(data, logId) {
       return data.keys().hasAll(['id', 'agentId', 'agentName', 'summary', 'status', 'createdAt']) &&
         data.keys().hasOnly(['id', 'agentId', 'agentName', 'summary', 'status', 'createdAt']) &&
-        data.id is string && data.id == logId && isValidId(data.id) &&
+        data.id is string && data.id == logId &&
         data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 60 &&
         data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 100 &&
         data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 800 &&
@@ -295,7 +301,7 @@ service cloud.firestore {
           'expirationTerms', 'renewalTerms', 'targetAudience',
           'isUpcoming', 'isActive', 'isPopular', 'sortOrder', 'updatedAt'
         ]) &&
-        data.id is string && data.id == planId && isValidId(data.id) &&
+        data.id is string && data.id == planId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         (!('category' in data) || data.category in ['auditeur', 'artiste', 'label', 'boost', 'avenir']) &&
         isStringOpt(data, 'tagline', 200) &&
@@ -327,8 +333,11 @@ service cloud.firestore {
 
     function isValidMusicCatalog(data, catalogId) {
       return data.keys().hasAll(['id', 'title', 'trackIds', 'isActive', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'title', 'description', 'category', 'trackIds', 'isActive', 'sortOrder', 'updatedAt']) &&
-        data.id is string && data.id == catalogId && isValidId(data.id) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'trackIds', 'isActive', 'sortOrder',
+          'colorHex', 'pinToTop', 'isAiCategory', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == catalogId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
         isStringOpt(data, 'description', 260) &&
         isStringOpt(data, 'category', 60) &&
@@ -336,6 +345,9 @@ service cloud.firestore {
         (data.trackIds.size() == 0 || (data.trackIds[0] is string && data.trackIds[0].size() <= 128)) &&
         data.isActive is bool &&
         isNumberOpt(data, 'sortOrder', 0, 1000) &&
+        isStringOpt(data, 'colorHex', 24) &&
+        isBoolOpt(data, 'pinToTop') &&
+        isBoolOpt(data, 'isAiCategory') &&
         data.updatedAt is timestamp;
     }
 
@@ -345,7 +357,7 @@ service cloud.firestore {
           'id', 'category', 'chartTitle', 'editorialSummary', 'voiceAnnouncement',
           'winnerTrackId', 'winnerReason', 'agentType', 'entries', 'updatedAt'
         ]) &&
-        data.id is string && data.id == chartId && isValidId(data.id) &&
+        data.id is string && data.id == chartId &&
         data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
         data.chartTitle is string && data.chartTitle.size() >= 1 && data.chartTitle.size() <= 140 &&
         isStringOpt(data, 'editorialSummary', 600) &&
@@ -364,7 +376,7 @@ service cloud.firestore {
           'id', 'type', 'name', 'accountName', 'accountNumber',
           'instructions', 'accentColor', 'isActive', 'sortOrder', 'updatedAt'
         ]) &&
-        data.id is string && data.id == networkId && isValidId(data.id) &&
+        data.id is string && data.id == networkId &&
         data.type in ['mobile', 'bank'] &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         isStringOpt(data, 'accountName', 120) &&
@@ -394,6 +406,8 @@ service cloud.firestore {
           'ambassadorAutoInviteThreshold', 'brandMinPartnershipBudget',
           'academyCertMinMinutes', 'supportSlaHours',
           'regionalProgressionLevels', 'observatoryPublicEnabled',
+          'colors', 'menus', 'featuredCategories', 'permissions',
+          'featureFlags', 'displaySettings', 'activeVersionId', 'activeVersionNumber',
           'updatedAt'
         ]) &&
         isStringOpt(data, 'currencyName', 60) &&
@@ -442,6 +456,14 @@ service cloud.firestore {
         isNumberOpt(data, 'supportSlaHours', 1, 720) &&
         (!('regionalProgressionLevels' in data) || (data.regionalProgressionLevels is list && data.regionalProgressionLevels.size() <= 12)) &&
         isBoolOpt(data, 'observatoryPublicEnabled') &&
+        (!('colors' in data) || (data.colors is map && data.colors.size() <= 8)) &&
+        (!('menus' in data) || (data.menus is list && data.menus.size() <= 20)) &&
+        (!('featuredCategories' in data) || (data.featuredCategories is list && data.featuredCategories.size() <= 24)) &&
+        (!('permissions' in data) || (data.permissions is map && data.permissions.size() <= 6)) &&
+        (!('featureFlags' in data) || (data.featureFlags is map && data.featureFlags.size() <= 20)) &&
+        (!('displaySettings' in data) || (data.displaySettings is map && data.displaySettings.size() <= 16)) &&
+        isStringOpt(data, 'activeVersionId', 128) &&
+        isNumberOpt(data, 'activeVersionNumber', 0, 100000) &&
         data.updatedAt is timestamp;
     }
 
@@ -462,7 +484,7 @@ service cloud.firestore {
           'escalationNote', 'rejectionReason', 'reviewedBy', 'reviewedByEmail',
           'verifiedIndependent', 'expiresAt', 'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id == requestId && isValidId(data.id) &&
+        data.id is string && data.id == requestId &&
         data.userId is string && isValidId(data.userId) &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
         isStringOpt(data, 'userName', 100) &&
@@ -516,14 +538,19 @@ service cloud.firestore {
           'localAudioKey', 'audioFileName', 'lyrics', 'isBoosted',
           'isMonetized', 'monetizationNote', 'reportsCount',
           'bpm', 'synthPreset', 'playsCount', 'likesCount', 'retentionPct',
-          'status', 'ownerUid', 'createdAt', 'updatedAt'
+          'status', 'ownerUid', 'isAiGenerated', 'aiModelNote', 'isHomemade', 'independentArtist',
+          'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id == trackId && isValidId(data.id) &&
+        data.id is string && data.id == trackId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
         isStringOpt(data, 'artistId', 128) &&
         data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 100 &&
         isStringOpt(data, 'album', 120) &&
-        (!('releaseType' in data) || data.releaseType in ['single', 'ep', 'album']) &&
+        (!('releaseType' in data) || data.releaseType in ['single', 'ep', 'album', 'homemade']) &&
+        isBoolOpt(data, 'isAiGenerated') &&
+        isStringOpt(data, 'aiModelNote', 120) &&
+        isBoolOpt(data, 'isHomemade') &&
+        isBoolOpt(data, 'independentArtist') &&
         isNumberOpt(data, 'price', 0, 100000000) &&
         isBoolOpt(data, 'forSale') &&
         (!('credits' in data) || (data.credits is map && data.credits.size() <= 10)) &&
@@ -559,7 +586,7 @@ service cloud.firestore {
           'id', 'title', 'description', 'ownerUid', 'ownerName',
           'isPublic', 'trackIds', 'coverTheme', 'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id == playlistId && isValidId(data.id) &&
+        data.id is string && data.id == playlistId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
         isStringOpt(data, 'description', 300) &&
         data.ownerUid is string && isValidId(data.ownerUid) &&
@@ -575,7 +602,7 @@ service cloud.firestore {
     function isValidArtistComment(data, commentId) {
       return data.keys().hasAll(['id', 'trackId', 'authorUid', 'authorName', 'content', 'createdAt']) &&
         data.keys().hasOnly(['id', 'trackId', 'trackTitle', 'authorUid', 'authorName', 'content', 'createdAt']) &&
-        data.id is string && data.id == commentId && isValidId(data.id) &&
+        data.id is string && data.id == commentId &&
         data.trackId is string && isValidId(data.trackId) &&
         isStringOpt(data, 'trackTitle', 120) &&
         data.authorUid is string && isValidId(data.authorUid) &&
@@ -587,7 +614,7 @@ service cloud.firestore {
     function isValidAdminRecord(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
         data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
-        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.uid is string && data.uid == uid &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
         data.createdAt is timestamp;
     }
@@ -599,7 +626,7 @@ service cloud.firestore {
           'reason', 'details', 'reporterUid', 'reporterEmail',
           'status', 'adminNote', 'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id == reportId && isValidId(data.id) &&
+        data.id is string && data.id == reportId &&
         data.targetType in ['track', 'account'] &&
         data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
         isStringOpt(data, 'targetTitle', 160) &&
@@ -619,7 +646,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidId(uid) && isValidAdminRecord(incoming(), uid) && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(uid);
+      allow delete: if isAdmin();
     }
 
     match /adminInvites/{emailKey} {
@@ -631,24 +658,19 @@ service cloud.firestore {
     }
 
     match /sponsors/{sponsorId} {
-      allow get: if isValidId(sponsorId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(sponsorId) && isValidSponsorAd(incoming(), sponsorId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(sponsorId) && isValidSponsorAd(incoming(), sponsorId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(sponsorId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(sponsorId) && isValidSponsorAd(incoming(), sponsorId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /musicStyles/{styleId} {
-      allow get: if isValidId(styleId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(styleId) && isValidMusicStyle(incoming(), styleId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(styleId) && isValidMusicStyle(incoming(), styleId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(styleId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(styleId) && isValidMusicStyle(incoming(), styleId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /promoVideos/{videoId} {
-      allow get: if isValidId(videoId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isAdmin() && isValidId(videoId) && isValidPromoVideo(incoming(), videoId) && incoming().createdAt == request.time;
       allow update: if isSignedIn() && isValidId(videoId) &&
         isValidPromoVideo(incoming(), videoId) &&
@@ -659,12 +681,11 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['metrics', 'updatedAt']) &&
             incoming().updatedAt == request.time)
         );
-      allow delete: if isAdmin() && isValidId(videoId);
+      allow delete: if isAdmin();
     }
 
     match /adminMessages/{messageId} {
-      allow get: if isValidId(messageId) && isSignedIn() && (isOwner(existing().userId) || isAdmin());
-      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
       allow create: if isSignedIn() && isValidId(messageId) &&
         isValidAdminMessage(incoming(), messageId) &&
         incoming().senderUid == request.auth.uid &&
@@ -684,12 +705,11 @@ service cloud.firestore {
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['readByAdmin'])) ||
           (isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['readByUser']))
         );
-      allow delete: if isAdmin() && isValidId(messageId);
+      allow delete: if isAdmin();
     }
 
     match /artistVerifications/{verificationId} {
-      allow get: if isValidId(verificationId) && isSignedIn() && (isOwner(existing().userId) || isAdmin());
-      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
       allow create: if isSignedIn() && isValidId(verificationId) &&
         isValidArtistVerification(incoming(), verificationId) &&
         incoming().userId == request.auth.uid &&
@@ -708,11 +728,10 @@ service cloud.firestore {
     }
 
     match /aiAgentLogs/{logId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isAdmin() && isValidId(logId) && isValidAiAgentLog(incoming(), logId) && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(logId);
+      allow delete: if isAdmin();
     }
 
     match /users/{userId} {
@@ -734,54 +753,57 @@ service cloud.firestore {
             incoming().subscriptionStatus == existing().subscriptionStatus &&
             (!('accountType' in incoming()) || incoming().accountType in ['listener', 'artist', 'producer', 'composer_rights']) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'photoURL', 'accountType', 'artistName', 'artistBio',
+              'displayName', 'photoURL', 'photoDataUrl', 'photoUpdatedAt', 'accountType', 'artistName', 'artistBio',
               'artistBannerUrl', 'publicInfo', 'verificationStatus',
               'likedTrackIds', 'followedArtistIds', 'downloadedTrackIds', 'recentlyPlayedIds',
               'country', 'city', 'ageGroup', 'notificationsEnabled', 'dataSaver',
-              'audioQualityPref', 'language', 'uploadsThisMonth', 'updatedAt'
-            ])
+              'audioQualityPref', 'language', 'uploadsThisMonth', 'trophyHallTheme', 'trophyHallTitle', 'updatedAt'
+            ]) &&
+            (
+              !(incoming().diff(existing()).affectedKeys().hasAny(['photoURL', 'photoDataUrl', 'photoUpdatedAt'])) ||
+              (
+                incoming().photoUpdatedAt == request.time &&
+                (
+                  !('photoUpdatedAt' in existing()) ||
+                  request.time >= existing().photoUpdatedAt + duration.value(7, 'd')
+                )
+              )
+            )
           )
         );
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isAdmin();
     }
 
     match /subscriptionPlans/{planId} {
-      allow get: if isValidId(planId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(planId) && isValidSubscriptionPlan(incoming(), planId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(planId) && isValidSubscriptionPlan(incoming(), planId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(planId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(planId) && isValidSubscriptionPlan(incoming(), planId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /catalogs/{catalogId} {
-      allow get: if isValidId(catalogId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(catalogId) && isValidMusicCatalog(incoming(), catalogId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(catalogId) && isValidMusicCatalog(incoming(), catalogId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(catalogId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(catalogId) && isValidMusicCatalog(incoming(), catalogId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /charts/{chartId} {
-      allow get: if isValidId(chartId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(chartId) && isValidMusicChart(incoming(), chartId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(chartId) && isValidMusicChart(incoming(), chartId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(chartId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(chartId) && isValidMusicChart(incoming(), chartId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /paymentNetworks/{networkId} {
-      allow get: if isValidId(networkId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(networkId) && isValidPaymentNetwork(incoming(), networkId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(networkId) && isValidPaymentNetwork(incoming(), networkId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(networkId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(networkId) && isValidPaymentNetwork(incoming(), networkId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /appConfig/{configId} {
-      allow get: if isValidId(configId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(configId) && configId in ['payments', 'heroBanner', 'branding', 'aiAutopilot', 'commerce', 'orgSettings'] && isValidAppConfig(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(configId) && configId in ['payments', 'heroBanner', 'branding', 'aiAutopilot', 'commerce', 'orgSettings'] && isValidAppConfig(incoming()) && incoming().updatedAt == request.time;
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(configId) && incoming().updatedAt == request.time && (
+        (configId in ['payments', 'heroBanner', 'branding', 'aiAutopilot', 'commerce', 'orgSettings', 'controlEngine'] && isValidAppConfig(incoming())) ||
+        (configId in ['designSystem', 'wallpapers'] && incoming().keys().size() <= 30)
+      );
       allow delete: if false;
     }
 
@@ -820,8 +842,7 @@ service cloud.firestore {
     }
 
     match /tracks/{trackId} {
-      allow get: if isValidId(trackId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && isValidId(trackId) &&
         isValidTrack(incoming(), trackId) &&
         (isAdmin() || incoming().ownerUid == request.auth.uid) &&
@@ -872,8 +893,7 @@ service cloud.firestore {
     }
 
     match /artistComments/{commentId} {
-      allow get: if isValidId(commentId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && isValidId(commentId) &&
         isValidArtistComment(incoming(), commentId) &&
         incoming().authorUid == request.auth.uid &&
@@ -883,8 +903,7 @@ service cloud.firestore {
     }
 
     match /contentReports/{reportId} {
-      allow get: if isValidId(reportId) && isSignedIn() && (isOwner(existing().reporterUid) || isAdmin());
-      allow list: if isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (isOwner(existing().reporterUid) || isAdmin());
       allow create: if isSignedIn() && isValidId(reportId) &&
         isValidContentReport(incoming(), reportId) &&
         incoming().reporterUid == request.auth.uid &&
@@ -898,7 +917,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(reportId);
+      allow delete: if isAdmin();
     }
 
     function isValidSaleLedgerEntry(data, saleId) {
@@ -917,7 +936,7 @@ service cloud.firestore {
           'sonoraAmount', 'artistAmount', 'rightsHolderAmount',
           'settlementStatus', 'commercialTermsSnapshot', 'createdAt'
         ]) &&
-        data.id == saleId && isValidId(saleId) &&
+        data.id == saleId &&
         data.paymentRequestId is string && isValidId(data.paymentRequestId) &&
         data.purchaseType in ['subscription', 'track_purchase'] &&
         data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 160 &&
@@ -972,7 +991,7 @@ service cloud.firestore {
           'rejectionReason', 'processedByUid', 'processedByEmail', 'estimatedDelay',
           'createdAt', 'updatedAt'
         ]) &&
-        data.id == payoutId && isValidId(payoutId) &&
+        data.id == payoutId &&
         data.artistUid is string && isValidId(data.artistUid) &&
         data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 120 &&
         data.artistEmail is string && data.artistEmail.size() >= 3 && data.artistEmail.size() <= 180 &&
@@ -1008,7 +1027,7 @@ service cloud.firestore {
           'resolutionNote', 'referenceCode', 'createdByUid', 'createdByEmail',
           'createdAt', 'updatedAt'
         ]) &&
-        data.id == disputeId && isValidId(disputeId) &&
+        data.id == disputeId &&
         data.type in ['refund', 'dispute', 'reconciliation'] &&
         data.status in ['open', 'investigating', 'resolved', 'refunded', 'rejected'] &&
         isStringOpt(data, 'paymentRequestId', 128) &&
@@ -1034,7 +1053,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'metadata', 'createdAt'
         ]) &&
-        data.id == logId && isValidId(logId) &&
+        data.id == logId &&
         data.actorUid is string && isValidId(data.actorUid) &&
         data.actorEmail is string && data.actorEmail.size() <= 180 &&
         data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
@@ -1047,7 +1066,12 @@ service cloud.firestore {
           'vote_payment', 'trophy_card',
           'interface_ref', 'brand_asset', 'design_library', 'ui_spec', 'sonora_asset',
           'admin_publication', 'sponsor_media', 'ai_chat',
-          'live_show', 'live_chat', 'daily_chart'
+          'live_show', 'live_chat', 'daily_chart',
+          'conversation', 'message_report', 'trophy_delivery',
+          'supreme_ai', 'agent_order',
+          'control_engine', 'dev_engine', 'release', 'permission_policy',
+          'design_system', 'wallpaper', 'promo_product',
+          'permission', 'quality_engine', 'trophy_hall', 'social_follow'
         ] &&
         data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
         data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500 &&
@@ -1061,7 +1085,7 @@ service cloud.firestore {
           'uid', 'companyName', 'contactName', 'email', 'phone', 'sector',
           'website', 'description', 'logoDataUrl', 'isVerified', 'createdAt', 'updatedAt'
         ]) &&
-        data.uid == uid && isValidId(uid) &&
+        data.uid == uid &&
         data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
         data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
@@ -1081,7 +1105,7 @@ service cloud.firestore {
           'id', 'name', 'format', 'description', 'basePrice', 'durationDays',
           'cpmRate', 'cpcRate', 'includedPlacements', 'isActive', 'sortOrder', 'updatedAt'
         ]) &&
-        data.id == offerId && isValidId(offerId) &&
+        data.id == offerId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.format in ['app_launch_video', 'fullscreen_interstitial', 'home_sponsored', 'sponsored_artist', 'sponsored_album', 'sponsored_video', 'discovery_slot', 'timed_campaign'] &&
         isStringOpt(data, 'description', 500) &&
@@ -1115,7 +1139,7 @@ service cloud.firestore {
           'quoteHistory', 'creativeAssetId', 'placementId', 'campaignHistory',
           'metrics', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == campaignId && isValidId(campaignId) &&
+        data.id == campaignId &&
         data.advertiserUid is string && isValidId(data.advertiserUid) &&
         data.advertiserName is string && data.advertiserName.size() <= 120 &&
         data.advertiserEmail is string && data.advertiserEmail.size() <= 180 &&
@@ -1166,7 +1190,7 @@ service cloud.firestore {
     function isValidAdEvent(data, eventId) {
       return data.keys().hasAll(['id', 'campaignId', 'type', 'placement', 'createdAt']) &&
         data.keys().hasOnly(['id', 'campaignId', 'type', 'watchSec', 'placement', 'viewerUid', 'createdAt']) &&
-        data.id == eventId && isValidId(eventId) &&
+        data.id == eventId &&
         data.campaignId is string && isValidId(data.campaignId) &&
         data.type in ['impression', 'view', 'complete', 'click', 'conversion'] &&
         isNumberOpt(data, 'watchSec', 0, 3600) &&
@@ -1177,8 +1201,7 @@ service cloud.firestore {
 
     // Immutable financial sales ledger (admin creates on validation; only settlementStatus can change)
     match /salesLedger/{saleId} {
-      allow get: if isValidId(saleId) && isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid);
       allow create: if isAdmin() && isValidId(saleId) && isValidSaleLedgerEntry(incoming(), saleId) && incoming().createdAt == request.time;
       allow update: if isAdmin() && isValidId(saleId) &&
         isValidSaleLedgerEntry(incoming(), saleId) &&
@@ -1189,8 +1212,7 @@ service cloud.firestore {
     }
 
     match /paymentReferences/{refKey} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isAdmin() &&
         isValidPaymentRefLock(incoming(), refKey) &&
         !exists(/databases/$(database)/documents/paymentReferences/$(refKey)) &&
@@ -1200,8 +1222,7 @@ service cloud.firestore {
     }
 
     match /artistPayouts/{payoutId} {
-      allow get: if isValidId(payoutId) && isSignedIn() && (isAdmin() || existing().artistUid == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().artistUid == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || existing().artistUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(payoutId) &&
         isValidArtistPayout(incoming(), payoutId) &&
         incoming().artistUid == request.auth.uid &&
@@ -1232,8 +1253,7 @@ service cloud.firestore {
     }
 
     match /financialDisputes/{disputeId} {
-      allow get: if isValidId(disputeId) && isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(disputeId) &&
         isValidFinancialDispute(incoming(), disputeId) &&
         incoming().createdByUid == request.auth.uid &&
@@ -1250,8 +1270,7 @@ service cloud.firestore {
     }
 
     match /financialAuditLogs/{logId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isAdmin() && isValidId(logId) &&
         isValidFinancialAuditLog(incoming(), logId) &&
         incoming().actorUid == request.auth.uid &&
@@ -1274,15 +1293,13 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (isAdmin() || (isOwner(uid) && incoming().isVerified == existing().isVerified));
-      allow delete: if isAdmin() && isValidId(uid);
+      allow delete: if isAdmin();
     }
 
     match /adCatalogOffers/{offerId} {
-      allow get: if isValidId(offerId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(offerId) && isValidAdCatalogOffer(incoming(), offerId) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(offerId) && isValidAdCatalogOffer(incoming(), offerId) && incoming().id == existing().id && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(offerId);
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(offerId) && isValidAdCatalogOffer(incoming(), offerId) && incoming().updatedAt == request.time && (resource == null || incoming().id == existing().id);
+      allow delete: if isAdmin();
     }
 
     match /adCampaigns/{campaignId} {
@@ -1329,15 +1346,14 @@ service cloud.firestore {
             incoming().spentAmount <= existing().budget + 1000
           )
         );
-      allow delete: if isAdmin() && isValidId(campaignId);
+      allow delete: if isAdmin();
     }
 
     match /adEvents/{eventId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isSignedIn() && isValidId(eventId) && isValidAdEvent(incoming(), eventId) && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(eventId);
+      allow delete: if isAdmin();
     }
 
     function isValidAdminTeamGroup(data, groupId) {
@@ -1349,7 +1365,7 @@ service cloud.firestore {
           'id', 'name', 'description', 'rolePreset', 'permissions', 'memberEmails',
           'isActive', 'createdByEmail', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == groupId && isValidId(groupId) &&
+        data.id == groupId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
         isStringOpt(data, 'description', 400) &&
         data.rolePreset in ['super_admin', 'finance_agent', 'support_moderator'] &&
@@ -1371,7 +1387,7 @@ service cloud.firestore {
           'assigneeEmail', 'userEmail', 'relatedEntityId', 'resolutionNote',
           'history', 'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == incidentId && isValidId(incidentId) &&
+        data.id == incidentId &&
         data.category in [
           'payment_missing', 'bad_reference', 'duplicate_payment', 'download_failed',
           'subscription_not_activated', 'payout_delayed', 'ad_not_delivered',
@@ -1402,7 +1418,7 @@ service cloud.firestore {
           'scheduledFor', 'status', 'recipientCount', 'createdByUid', 'createdByEmail',
           'sentAt', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == announcementId && isValidId(announcementId) &&
+        data.id == announcementId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.body is string && data.body.size() >= 2 && data.body.size() <= 1500 &&
         data.audience in ['all', 'listeners', 'artists', 'advertisers', 'partners'] &&
@@ -1427,7 +1443,7 @@ service cloud.firestore {
           'id', 'targetUid', 'targetEmail', 'action', 'reason',
           'actorUid', 'actorEmail', 'createdAt'
         ]) &&
-        data.id == logId && isValidId(logId) &&
+        data.id == logId &&
         data.targetUid is string && isValidId(data.targetUid) &&
         data.targetEmail is string && data.targetEmail.size() <= 180 &&
         data.action in ['suspend', 'block', 'restore', 'review'] &&
@@ -1438,23 +1454,18 @@ service cloud.firestore {
     }
 
     match /teamGroups/{groupId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(groupId) &&
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(groupId) &&
         isValidAdminTeamGroup(incoming(), groupId) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(groupId) &&
-        isValidAdminTeamGroup(incoming(), groupId) &&
-        incoming().id == existing().id &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(groupId);
+        incoming().updatedAt == request.time &&
+        (resource == null
+          ? incoming().createdAt == request.time
+          : (incoming().id == existing().id && incoming().createdAt == existing().createdAt));
+      allow delete: if isAdmin();
     }
 
     match /incidents/{incidentId} {
-      allow get: if isValidId(incidentId) && isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || existing().createdByUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(incidentId) &&
         isValidOperationalIncident(incoming(), incidentId) &&
         incoming().createdByUid == request.auth.uid &&
@@ -1471,25 +1482,18 @@ service cloud.firestore {
     }
 
     match /announcements/{announcementId} {
-      allow get: if isValidId(announcementId) && (isAdmin() || (isSignedIn() && existing().status == 'sent'));
-      allow list: if isAdmin() || (isSignedIn() && existing().status == 'sent');
-      allow create: if isAdmin() && isValidId(announcementId) &&
+      allow read: if isAdmin() || (isSignedIn() && existing().status == 'sent');
+      allow create, update: if isAdmin() && isValidId(announcementId) &&
         isValidBroadcastAnnouncement(incoming(), announcementId) &&
-        incoming().createdByUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(announcementId) &&
-        isValidBroadcastAnnouncement(incoming(), announcementId) &&
-        incoming().id == existing().id &&
-        incoming().createdByUid == existing().createdByUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (resource == null
+          ? (incoming().createdByUid == request.auth.uid && incoming().createdAt == request.time)
+          : (incoming().id == existing().id && incoming().createdByUid == existing().createdByUid && incoming().createdAt == existing().createdAt));
       allow delete: if false;
     }
 
     match /moderationLogs/{logId} {
-      allow get: if isAdmin();
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isAdmin() && isValidId(logId) &&
         isValidUserModerationLog(incoming(), logId) &&
         incoming().actorUid == request.auth.uid &&
@@ -1507,7 +1511,7 @@ service cloud.firestore {
           'imageUrl', 'startDate', 'endDate', 'sortOrder', 'isActive', 'createdByEmail',
           'createdAt', 'updatedAt'
         ]) &&
-        data.id == featureId && isValidId(featureId) &&
+        data.id == featureId &&
         data.kind in ['editorial', 'featured_creator', 'thematic_collection', 'discovery_week', 'new_talent'] &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.description is string && data.description.size() <= 800 &&
@@ -1531,7 +1535,7 @@ service cloud.firestore {
           'id', 'name', 'criteriaType', 'criteriaValue', 'description', 'memberEmails',
           'createdByEmail', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == groupId && isValidId(groupId) &&
+        data.id == groupId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
         data.criteriaType in ['category', 'region', 'tier', 'status'] &&
         data.criteriaValue is string && data.criteriaValue.size() <= 120 &&
@@ -1544,7 +1548,7 @@ service cloud.firestore {
     function isValidCertificationType(data, typeId) {
       return data.keys().hasAll(['id', 'name', 'symbol', 'color', 'criteria', 'isActive', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'name', 'symbol', 'color', 'criteria', 'durationDays', 'isActive', 'updatedAt']) &&
-        data.id == typeId && isValidId(typeId) &&
+        data.id == typeId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
         data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 12 &&
         data.color is string && data.color.size() <= 24 &&
@@ -1563,7 +1567,7 @@ service cloud.firestore {
           'id', 'creatorUid', 'creatorName', 'creatorEmail', 'typeId', 'typeName',
           'symbol', 'color', 'status', 'reason', 'grantedAt', 'expiresAt', 'history', 'updatedAt'
         ]) &&
-        data.id == certId && isValidId(certId) &&
+        data.id == certId &&
         data.creatorUid is string && isValidId(data.creatorUid) &&
         data.creatorName is string && data.creatorName.size() <= 120 &&
         data.creatorEmail is string && data.creatorEmail.size() <= 180 &&
@@ -1587,7 +1591,7 @@ service cloud.firestore {
           'id', 'name', 'description', 'category', 'criteria', 'iconStyle', 'accentColor',
           'imageUrl', 'customImageDataUrl', 'validityPeriod', 'maxWinners', 'rewardValueLabel', 'isActive', 'updatedAt'
         ]) &&
-        data.id == trophyId && isValidId(trophyId) &&
+        data.id == trophyId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
         data.description is string && data.description.size() <= 500 &&
         data.category is string && data.category.size() <= 80 &&
@@ -1611,10 +1615,11 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'trophyId', 'trophyName', 'category', 'iconStyle', 'accentColor', 'rewardValueLabel',
           'customImageDataUrl', 'catalogCardDataUrl',
+          'sponsorName', 'sponsorLogoDataUrl', 'deliveryStatus', 'verifiedByAgent', 'publicShowcase',
           'creatorUid', 'creatorName', 'creatorEmail', 'ceremonyId', 'reason',
           'awardedByEmail', 'awardedAt', 'createdAt'
         ]) &&
-        data.id == awardId && isValidId(awardId) &&
+        data.id == awardId &&
         data.trophyId is string && isValidId(data.trophyId) &&
         data.trophyName is string && data.trophyName.size() <= 120 &&
         data.category is string && data.category.size() <= 80 &&
@@ -1623,6 +1628,11 @@ service cloud.firestore {
         isStringOpt(data, 'rewardValueLabel', 160) &&
         isStringOpt(data, 'customImageDataUrl', 200000) &&
         isStringOpt(data, 'catalogCardDataUrl', 250000) &&
+        isStringOpt(data, 'sponsorName', 100) &&
+        isStringOpt(data, 'sponsorLogoDataUrl', 90000) &&
+        (!('deliveryStatus' in data) || data.deliveryStatus in ['pending', 'verified', 'delivered']) &&
+        isStringOpt(data, 'verifiedByAgent', 120) &&
+        isBoolOpt(data, 'publicShowcase') &&
         data.creatorUid is string && isValidId(data.creatorUid) &&
         data.creatorName is string && data.creatorName.size() <= 120 &&
         data.creatorEmail is string && data.creatorEmail.size() <= 180 &&
@@ -1641,7 +1651,7 @@ service cloud.firestore {
           'id', 'title', 'category', 'scopeLevel', 'territoryLabel', 'periodLabel',
           'status', 'validatedByEmail', 'entries', 'updatedAt'
         ]) &&
-        data.id == chartId && isValidId(chartId) &&
+        data.id == chartId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.category in [
           'best_creator', 'comedy', 'education', 'culture', 'sports', 'music',
@@ -1669,7 +1679,7 @@ service cloud.firestore {
           'platformSharePct', 'top5SharesPct', 'roundNumber', 'publicAnnouncement',
           'publishedForShare', 'createdByEmail', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == ceremonyId && isValidId(ceremonyId) &&
+        data.id == ceremonyId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.periodicity in ['monthly', 'quarterly', 'annual'] &&
         data.editionLabel is string && data.editionLabel.size() <= 80 &&
@@ -1705,7 +1715,7 @@ service cloud.firestore {
           'paidVotesCount', 'juryScore', 'juryVerdictNote', 'finalRank',
           'estimatedRewardAmount', 'isWinner', 'trophyAwarded', 'updatedAt'
         ]) &&
-        data.id == nomineeId && isValidId(nomineeId) &&
+        data.id == nomineeId &&
         data.ceremonyId is string && isValidId(data.ceremonyId) &&
         data.category is string && data.category.size() <= 120 &&
         data.creatorUid is string && isValidId(data.creatorUid) &&
@@ -1729,7 +1739,7 @@ service cloud.firestore {
     function isValidAwardVote(data, voteId) {
       return data.keys().hasAll(['id', 'ceremonyId', 'category', 'nomineeId', 'voterUid', 'createdAt']) &&
         data.keys().hasOnly(['id', 'ceremonyId', 'category', 'nomineeId', 'voterUid', 'createdAt']) &&
-        data.id == voteId && isValidId(voteId) &&
+        data.id == voteId &&
         data.ceremonyId is string && isValidId(data.ceremonyId) &&
         data.category is string && data.category.size() <= 120 &&
         data.nomineeId is string && isValidId(data.nomineeId) &&
@@ -1746,7 +1756,7 @@ service cloud.firestore {
           'id', 'creatorUid', 'creatorName', 'creatorEmail', 'trackTitle', 'reason',
           'badgeLabel', 'status', 'promoExpiresAt', 'addedByEmail', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == pickId && isValidId(pickId) &&
+        data.id == pickId &&
         data.creatorUid is string && isValidId(data.creatorUid) &&
         data.creatorName is string && data.creatorName.size() <= 120 &&
         data.creatorEmail is string && data.creatorEmail.size() <= 180 &&
@@ -1760,12 +1770,11 @@ service cloud.firestore {
     }
 
     match /editorialFeatures/{featureId} {
-      allow get: if isValidId(featureId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(featureId) &&
         isValidEditorialFeature(incoming(), featureId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(featureId);
+      allow delete: if isAdmin();
     }
 
     match /creatorGroups/{groupId} {
@@ -1773,21 +1782,19 @@ service cloud.firestore {
       allow create, update: if isAdmin() && isValidId(groupId) &&
         isValidCreatorGroup(incoming(), groupId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(groupId);
+      allow delete: if isAdmin();
     }
 
     match /certificationTypes/{typeId} {
-      allow get: if isValidId(typeId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(typeId) &&
         isValidCertificationType(incoming(), typeId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(typeId);
+      allow delete: if isAdmin();
     }
 
     match /creatorCertifications/{certId} {
-      allow get: if isValidId(certId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(certId) &&
         isValidCreatorCertification(incoming(), certId) &&
         incoming().updatedAt == request.time;
@@ -1795,45 +1802,39 @@ service cloud.firestore {
     }
 
     match /trophies/{trophyId} {
-      allow get: if isValidId(trophyId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(trophyId) &&
         isValidTrophyTemplate(incoming(), trophyId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(trophyId);
+      allow delete: if isAdmin();
     }
 
     match /creatorTrophies/{awardId} {
-      allow get: if isValidId(awardId);
-      allow list: if true;
-      allow create: if isAdmin() && isValidId(awardId) &&
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(awardId) &&
         isValidCreatorTrophyAward(incoming(), awardId) &&
-        incoming().createdAt == request.time;
-      allow update: if isAdmin() && isValidId(awardId) && isValidCreatorTrophyAward(incoming(), awardId);
+        (resource == null || incoming().createdAt == existing().createdAt);
       allow delete: if false;
     }
 
     match /socialCharts/{chartId} {
-      allow get: if isValidId(chartId) && (existing().status == 'published' || isAdmin());
-      allow list: if existing().status == 'published' || isAdmin();
+      allow read: if existing().status == 'published' || isAdmin();
       allow create, update: if isAdmin() && isValidId(chartId) &&
         isValidSocialChart(incoming(), chartId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(chartId);
+      allow delete: if isAdmin();
     }
 
     match /awardCeremonies/{ceremonyId} {
-      allow get: if isValidId(ceremonyId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(ceremonyId) &&
         isValidAwardCeremony(incoming(), ceremonyId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(ceremonyId);
+      allow delete: if isAdmin();
     }
 
     match /awardNominees/{nomineeId} {
-      allow get: if isValidId(nomineeId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isAdmin() && isValidId(nomineeId) &&
         isValidAwardNominee(incoming(), nomineeId) &&
         incoming().updatedAt == request.time;
@@ -1847,12 +1848,11 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['publicVotes', 'updatedAt']) &&
             incoming().publicVotes == existing().publicVotes + 1)
         );
-      allow delete: if isAdmin() && isValidId(nomineeId);
+      allow delete: if isAdmin();
     }
 
     match /awardVotes/{voteId} {
-      allow get: if isValidId(voteId) && isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
-      allow list: if isSignedIn() && (existing().voterUid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(voteId) &&
         isValidAwardVote(incoming(), voteId) &&
         incoming().voterUid == request.auth.uid &&
@@ -1878,7 +1878,7 @@ service cloud.firestore {
           'referenceCode', 'screenshotPreview', 'status', 'adminNote',
           'reviewedByEmail', 'reviewedAt', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == paymentId && isValidId(paymentId) &&
+        data.id == paymentId &&
         data.ceremonyId is string && isValidId(data.ceremonyId) &&
         data.category is string && data.category.size() <= 120 &&
         data.nomineeId is string && isValidId(data.nomineeId) &&
@@ -1905,8 +1905,7 @@ service cloud.firestore {
     }
 
     match /awardVotePayments/{paymentId} {
-      allow get: if isValidId(paymentId) && isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || existing().voterUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(paymentId) &&
         isValidAwardVotePayment(incoming(), paymentId) &&
         incoming().voterUid == request.auth.uid &&
@@ -1920,12 +1919,11 @@ service cloud.firestore {
     }
 
     match /newTalentPicks/{pickId} {
-      allow get: if isValidId(pickId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(pickId) &&
         isValidNewTalentPick(incoming(), pickId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(pickId);
+      allow delete: if isAdmin();
     }
 
     /* ---------- 12 ORGANISATIONS SUPPLÉMENTAIRES PRIORITAIRES (13–24) ---------- */
@@ -1941,7 +1939,7 @@ service cloud.firestore {
           'creatorUid', 'creatorName', 'managerUids', 'memberUids', 'pendingMemberUids',
           'loyalBadgeLabel', 'events', 'isActive', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == communityId && isValidId(communityId) &&
+        data.id == communityId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
         data.description is string && data.description.size() <= 800 &&
         data.category is string && data.category.size() <= 60 &&
@@ -1966,7 +1964,7 @@ service cloud.firestore {
           'id', 'communityId', 'authorUid', 'authorName', 'body', 'membersOnly',
           'isLoyalHighlight', 'likesCount', 'createdAt'
         ]) &&
-        data.id == postId && isValidId(postId) &&
+        data.id == postId &&
         data.communityId is string && isValidId(data.communityId) &&
         data.authorUid is string && isValidId(data.authorUid) &&
         data.authorName is string && data.authorName.size() <= 120 &&
@@ -1988,7 +1986,7 @@ service cloud.firestore {
           'startDate', 'endDate', 'locationLabel', 'invitedCreatorNames',
           'competitions', 'distinctions', 'status', 'createdByEmail', 'updatedAt'
         ]) &&
-        data.id == festivalId && isValidId(festivalId) &&
+        data.id == festivalId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.scope in ['regional', 'national', 'african', 'international'] &&
         data.territoryLabel is string && data.territoryLabel.size() <= 100 &&
@@ -2014,7 +2012,7 @@ service cloud.firestore {
           'id', 'userUid', 'displayName', 'email', 'territory', 'level',
           'status', 'contractSummary', 'missions', 'verifiedScore', 'rewardsEarnedLabel', 'campaignReach', 'updatedAt'
         ]) &&
-        data.id == ambassadorId && isValidId(ambassadorId) &&
+        data.id == ambassadorId &&
         data.userUid is string && isValidId(data.userUid) &&
         data.displayName is string && data.displayName.size() <= 120 &&
         data.email is string && data.email.size() <= 180 &&
@@ -2039,7 +2037,7 @@ service cloud.firestore {
           'initiatorUid', 'initiatorName', 'targetUid', 'targetName',
           'participantUids', 'scheduledDate', 'status', 'outcomeNote', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == collabId && isValidId(collabId) &&
+        data.id == collabId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.description is string && data.description.size() <= 1000 &&
         data.format in ['joint_video', 'collective_project', 'featuring', 'event'] &&
@@ -2064,7 +2062,7 @@ service cloud.firestore {
           'id', 'brandUid', 'brandName', 'creatorUid', 'creatorName',
           'offerTitle', 'budgetAmount', 'deliverables', 'status', 'adminNote', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == proposalId && isValidId(proposalId) &&
+        data.id == proposalId &&
         data.brandUid is string && isValidId(data.brandUid) &&
         data.brandName is string && data.brandName.size() <= 120 &&
         data.creatorUid is string && isValidId(data.creatorUid) &&
@@ -2087,7 +2085,7 @@ service cloud.firestore {
           'videoUrl', 'resourceUrl', 'resourceLabel', 'keyLessons',
           'certificateTitle', 'isPublished', 'sortOrder', 'updatedAt'
         ]) &&
-        data.id == courseId && isValidId(courseId) &&
+        data.id == courseId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.description is string && data.description.size() <= 1000 &&
         data.category in ['publication', 'editing', 'communication', 'community', 'monetization', 'rights'] &&
@@ -2110,7 +2108,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'courseId', 'courseTitle', 'certificateTitle', 'userUid', 'userName', 'issuedAt', 'createdAt'
         ]) &&
-        data.id == certId && isValidId(certId) &&
+        data.id == certId &&
         data.courseId is string && isValidId(data.courseId) &&
         data.courseTitle is string && data.courseTitle.size() <= 140 &&
         data.certificateTitle is string && data.certificateTitle.size() <= 120 &&
@@ -2129,7 +2127,7 @@ service cloud.firestore {
           'id', 'type', 'title', 'metricValueLabel', 'creatorUid', 'creatorName',
           'territory', 'periodLabel', 'evidenceNote', 'status', 'verifiedByEmail', 'verifiedAt', 'updatedAt'
         ]) &&
-        data.id == recordId && isValidId(recordId) &&
+        data.id == recordId &&
         data.type in ['most_watched_month', 'growth_record', 'follower_surge', 'best_collaboration', 'regional_performance', 'popular_streak'] &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.metricValueLabel is string && data.metricValueLabel.size() <= 80 &&
@@ -2154,7 +2152,7 @@ service cloud.firestore {
           'startDate', 'endDate', 'allowPublicVote', 'rewardLabel', 'status', 'moderationNote',
           'createdByEmail', 'updatedAt'
         ]) &&
-        data.id == challengeId && isValidId(challengeId) &&
+        data.id == challengeId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.category is string && data.category.size() <= 60 &&
         data.description is string && data.description.size() <= 1000 &&
@@ -2181,7 +2179,7 @@ service cloud.firestore {
           'description', 'moderationStatus', 'isFinalist', 'isWinner', 'juryScore',
           'publicVotes', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == entryId && isValidId(entryId) &&
+        data.id == entryId &&
         data.challengeId is string && isValidId(data.challengeId) &&
         data.creatorUid is string && isValidId(data.creatorUid) &&
         data.creatorName is string && data.creatorName.size() <= 120 &&
@@ -2199,7 +2197,7 @@ service cloud.firestore {
     function isValidChallengeVote(data, voteId) {
       return data.keys().hasAll(['id', 'challengeId', 'entryId', 'voterUid', 'createdAt']) &&
         data.keys().hasOnly(['id', 'challengeId', 'entryId', 'voterUid', 'createdAt']) &&
-        data.id == voteId && isValidId(voteId) &&
+        data.id == voteId &&
         data.challengeId is string && isValidId(data.challengeId) &&
         data.entryId is string && isValidId(data.entryId) &&
         data.voterUid is string && isValidId(data.voterUid) &&
@@ -2213,28 +2211,36 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'userUid', 'userName', 'userEmail', 'category', 'subject',
-          'description', 'relatedRef', 'priority', 'status', 'assignedEmail',
-          'replies', 'createdAt', 'updatedAt'
+          'description', 'relatedRef', 'department', 'priority', 'status', 'assignedEmail',
+          'internalNotes', 'replies', 'createdAt', 'updatedAt'
         ]) &&
-        data.id == ticketId && isValidId(ticketId) &&
+        data.id == ticketId &&
         data.userUid is string && isValidId(data.userUid) &&
         data.userName is string && data.userName.size() <= 120 &&
         data.userEmail is string && data.userEmail.size() <= 180 &&
-        data.category in ['technical', 'claim', 'moderation_appeal', 'subscription', 'payment', 'impersonation', 'abuse'] &&
+        data.category in [
+          'general', 'technical', 'claim', 'moderation_appeal', 'content_report',
+          'account', 'subscription', 'payment', 'assistance', 'impersonation', 'abuse'
+        ] &&
         data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
         data.description is string && data.description.size() >= 2 && data.description.size() <= 1500 &&
         isStringOpt(data, 'relatedRef', 120) &&
+        isStringOpt(data, 'department', 80) &&
         data.priority in ['normal', 'high', 'urgent'] &&
-        data.status in ['open', 'in_review', 'waiting_user', 'resolved', 'rejected'] &&
+        data.status in [
+          'open', 'in_review', 'waiting_user', 'resolved', 'rejected',
+          'NEW', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_FOR_USER', 'RESOLVED', 'CLOSED'
+        ] &&
         isStringOpt(data, 'assignedEmail', 180) &&
-        data.replies is list && data.replies.size() <= 100 &&
+        (!('internalNotes' in data) || (data.internalNotes is list && data.internalNotes.size() <= 80)) &&
+        data.replies is list && data.replies.size() <= 120 &&
         data.updatedAt is timestamp;
     }
 
     function isValidOrgNotification(data, notifId) {
       return data.keys().hasAll(['id', 'userUid', 'orgKey', 'title', 'body', 'isRead', 'createdAt']) &&
         data.keys().hasOnly(['id', 'userUid', 'orgKey', 'title', 'body', 'isRead', 'createdAt']) &&
-        data.id == notifId && isValidId(notifId) &&
+        data.id == notifId &&
         data.userUid is string && isValidId(data.userUid) &&
         data.orgKey in [
           'communities', 'festivals', 'ambassadors', 'collaborations', 'brands', 'academy',
@@ -2279,7 +2285,7 @@ service cloud.firestore {
           (isSignedIn() && existing().visibility == 'private' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['pendingMemberUids', 'updatedAt']))
         );
-      allow delete: if isAdmin() && isValidId(communityId);
+      allow delete: if isAdmin();
     }
 
     match /communityPosts/{postId} {
@@ -2297,17 +2303,15 @@ service cloud.firestore {
     }
 
     match /festivals/{festivalId} {
-      allow get: if isValidId(festivalId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(festivalId) &&
         isValidCreatorFestival(incoming(), festivalId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(festivalId);
+      allow delete: if isAdmin();
     }
 
     match /ambassadors/{ambassadorId} {
-      allow get: if isValidId(ambassadorId) && isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || existing().userUid == request.auth.uid);
       allow create: if isAdmin() && isValidId(ambassadorId) &&
         isValidAmbassador(incoming(), ambassadorId) &&
         incoming().updatedAt == request.time;
@@ -2317,12 +2321,11 @@ service cloud.firestore {
           (isSignedIn() && existing().userUid == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly(['missions', 'status', 'updatedAt']))
         );
-      allow delete: if isAdmin() && isValidId(ambassadorId);
+      allow delete: if isAdmin();
     }
 
     match /collaborations/{collabId} {
-      allow get: if isValidId(collabId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && isValidId(collabId) &&
         isValidCollaboration(incoming(), collabId) &&
         incoming().initiatorUid == request.auth.uid &&
@@ -2340,10 +2343,7 @@ service cloud.firestore {
     }
 
     match /brandPartnerships/{proposalId} {
-      allow get: if isValidId(proposalId) && isSignedIn() && (
-        isAdmin() || existing().brandUid == request.auth.uid || existing().creatorUid == request.auth.uid
-      );
-      allow list: if isSignedIn() && (
+      allow read: if isSignedIn() && (
         isAdmin() || existing().brandUid == request.auth.uid || existing().creatorUid == request.auth.uid
       );
       allow create: if isSignedIn() && isValidId(proposalId) &&
@@ -2359,21 +2359,19 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
             incoming().status in ['accepted_creator', 'rejected'])
         );
-      allow delete: if isAdmin() && isValidId(proposalId);
+      allow delete: if isAdmin();
     }
 
     match /academyCourses/{courseId} {
-      allow get: if isValidId(courseId) && (existing().isPublished == true || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
+      allow read: if existing().isPublished == true || isAdmin();
       allow create, update: if isAdmin() && isValidId(courseId) &&
         isValidAcademyCourse(incoming(), courseId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(courseId);
+      allow delete: if isAdmin();
     }
 
     match /academyCertificates/{certId} {
-      allow get: if isValidId(certId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && isValidId(certId) &&
         isValidAcademyCertificate(incoming(), certId) &&
         (isAdmin() || incoming().userUid == request.auth.uid) &&
@@ -2392,21 +2390,19 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidId(recordId) &&
         isValidCreatorRecord(incoming(), recordId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(recordId);
+      allow delete: if isAdmin();
     }
 
     match /challenges/{challengeId} {
-      allow get: if isValidId(challengeId);
-      allow list: if true;
+      allow read: if true;
       allow create, update: if isAdmin() && isValidId(challengeId) &&
         isValidCreatorChallenge(incoming(), challengeId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(challengeId);
+      allow delete: if isAdmin();
     }
 
     match /challengeEntries/{entryId} {
-      allow get: if isValidId(entryId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && isValidId(entryId) &&
         isValidChallengeEntry(incoming(), entryId) &&
         incoming().creatorUid == request.auth.uid &&
@@ -2421,7 +2417,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['publicVotes', 'updatedAt']) &&
             incoming().publicVotes == existing().publicVotes + 1)
         );
-      allow delete: if isAdmin() && isValidId(entryId);
+      allow delete: if isAdmin();
     }
 
     match /challengeVotes/{voteId} {
@@ -2441,7 +2437,8 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(ticketId) &&
         isValidSupportTicket(incoming(), ticketId) &&
         incoming().userUid == request.auth.uid &&
-        incoming().status == 'open' &&
+        incoming().status in ['open', 'NEW'] &&
+        !('internalNotes' in incoming()) &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(ticketId) && isValidSupportTicket(incoming(), ticketId) &&
         incoming().updatedAt == request.time && (
@@ -2449,7 +2446,7 @@ service cloud.firestore {
           (isSignedIn() && existing().userUid == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly(['replies', 'updatedAt']))
         );
-      allow delete: if isAdmin() && isValidId(ticketId);
+      allow delete: if isAdmin();
     }
 
     match /orgNotifications/{notifId} {
@@ -2482,7 +2479,7 @@ service cloud.firestore {
           'DESIGN_APPROVAL_REQUIRED', 'NO_UNAPPROVED_COMPONENT_REPLACEMENT',
           'founderLocked', 'updatedByEmail', 'updatedAt'
         ]) &&
-        data.id == policyId && isValidId(policyId) &&
+        data.id == policyId &&
         data.specCode is string && data.specCode.size() >= 2 && data.specCode.size() <= 60 &&
         data.FIXED_LAYOUT is bool &&
         data.NO_AUTONOMOUS_REDESIGN is bool &&
@@ -2512,7 +2509,7 @@ service cloud.firestore {
           'status', 'isLocked', 'version', 'founderNote', 'reviewedByEmail',
           'reviewedAt', 'versionHistory', 'createdByEmail', 'updatedAt'
         ]) &&
-        data.id == refId && isValidId(refId) &&
+        data.id == refId &&
         data.specCode is string && data.specCode.size() <= 60 &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.referencePlatform is string && data.referencePlatform.size() >= 1 && data.referencePlatform.size() <= 80 &&
@@ -2555,7 +2552,7 @@ service cloud.firestore {
           'reviewedByEmail', 'reviewedAt', 'publishedAt',
           'versionHistory', 'createdByEmail', 'updatedAt'
         ]) &&
-        data.id == assetId && isValidId(assetId) &&
+        data.id == assetId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
         data.kind in [
           'main_logo', 'brand_symbol', 'horizontal_logo', 'vertical_logo',
@@ -2597,7 +2594,7 @@ service cloud.firestore {
           'format', 'previewDataUrl', 'status', 'version',
           'tags', 'updatedByEmail', 'updatedAt'
         ]) &&
-        data.id == itemId && isValidId(itemId) &&
+        data.id == itemId &&
         data.category in ['interface_reference', 'brand_asset'] &&
         data.linkedId is string && data.linkedId.size() >= 1 && data.linkedId.size() <= 128 &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
@@ -2641,7 +2638,7 @@ service cloud.firestore {
       allow create, update: if isAdmin() && isValidId(itemId) &&
         isValidDesignLibraryItem(incoming(), itemId) &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(itemId);
+      allow delete: if isAdmin();
     }
 
     // ---------- SON-DESIGN-ASSET-004 : ATELIER GRAPHIQUE & BIBLIOTHÈQUE MÉDIAS ----------
@@ -2659,7 +2656,7 @@ service cloud.firestore {
           'previewDataUrl', 'designSceneJson', 'scheduledPublishAt',
           'status', 'versionHistory', 'updatedAt'
         ]) &&
-        data.id == assetId && isValidId(assetId) &&
+        data.id == assetId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         isStringOpt(data, 'description', 1000) &&
         data.category in [
@@ -2712,7 +2709,7 @@ service cloud.firestore {
           'version', 'appliedCount', 'lastSyncAt', 'lastChangeSummary',
           'lastAppliedByEmail', 'createdByEmail', 'updatedAt'
         ]) &&
-        data.id == agentId && isValidId(agentId) &&
+        data.id == agentId &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
         data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 140 &&
         data.description is string && data.description.size() <= 600 &&
@@ -2734,17 +2731,12 @@ service cloud.firestore {
     }
 
     match /aiCatalogAgents/{agentId} {
-      allow get: if isAdmin() && isValidId(agentId);
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(agentId) &&
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(agentId) &&
         isValidAiCatalogAgent(incoming(), agentId) &&
-        incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(agentId) &&
-        isValidAiCatalogAgent(incoming(), agentId) &&
-        incoming().id == existing().id &&
-        incoming().createdByEmail == existing().createdByEmail &&
-        incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(agentId);
+        incoming().updatedAt == request.time &&
+        (resource == null || (incoming().id == existing().id && incoming().createdByEmail == existing().createdByEmail));
+      allow delete: if isAdmin();
     }
 
     // ---------- PARTIE 3 : SON-ADMIN-PUBLICATION-004 ----------
@@ -2760,7 +2752,7 @@ service cloud.firestore {
           'scheduledFor', 'authorEmail', 'status', 'version',
           'createdAt', 'updatedAt'
         ]) &&
-        data.id == pubId && isValidId(pubId) &&
+        data.id == pubId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.description is string && data.description.size() <= 2000 &&
         data.type in [
@@ -2791,7 +2783,7 @@ service cloud.firestore {
         isValidAdminPublication(incoming(), pubId) &&
         incoming().id == existing().id &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(pubId);
+      allow delete: if isAdmin();
     }
 
     function isValidSponsorMediaItem(data, itemId) {
@@ -2806,7 +2798,7 @@ service cloud.firestore {
           'usageRightsNote', 'rightsVerified', 'status', 'version',
           'versionHistory', 'updatedByEmail', 'updatedAt'
         ]) &&
-        data.id == itemId && isValidId(itemId) &&
+        data.id == itemId &&
         data.sponsorId is string && isValidId(data.sponsorId) &&
         data.sponsorName is string && data.sponsorName.size() >= 1 && data.sponsorName.size() <= 120 &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
@@ -2837,7 +2829,7 @@ service cloud.firestore {
         isValidSponsorMediaItem(incoming(), itemId) &&
         incoming().id == existing().id &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(itemId);
+      allow delete: if isAdmin();
     }
 
     // ---------- ADMIN ↔ AI CATALOG CHAT THREADS (ADMIN STRICT) ----------
@@ -2849,7 +2841,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'title', 'mode', 'agentId', 'agentName', 'ownerEmail', 'messages', 'updatedAt'
         ]) &&
-        data.id == threadId && isValidId(threadId) &&
+        data.id == threadId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
         data.mode in ['single', 'council'] &&
         isStringOpt(data, 'agentId', 128) &&
@@ -2860,8 +2852,7 @@ service cloud.firestore {
     }
 
     match /aiChatThreads/{threadId} {
-      allow get: if isAdmin() && isValidId(threadId);
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isAdmin() && isValidId(threadId) &&
         isValidAiChatThread(incoming(), threadId) &&
         incoming().updatedAt == request.time;
@@ -2869,7 +2860,7 @@ service cloud.firestore {
         isValidAiChatThread(incoming(), threadId) &&
         incoming().id == existing().id &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(threadId);
+      allow delete: if isAdmin();
     }
 
     // ---------- PARTIE 4 : SON-LIVE-PRODUCTION-004 ----------
@@ -2892,7 +2883,7 @@ service cloud.firestore {
           'sponsorIds', 'volume', 'muted', 'sequences', 'playlistTrackIds',
           'musicRights', 'previewCheckedAt', 'previewIssues', 'createdByEmail', 'updatedAt'
         ]) &&
-        data.id == showId && isValidId(showId) &&
+        data.id == showId &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.theme is string && data.theme.size() <= 160 &&
         data.description is string && data.description.size() <= 2000 &&
@@ -2928,8 +2919,7 @@ service cloud.firestore {
     }
 
     match /liveShows/{showId} {
-      allow get: if isValidId(showId);
-      allow list: if true;
+      allow read: if true;
       allow create: if isAdmin() && isValidId(showId) &&
         isValidLiveShow(incoming(), showId) &&
         incoming().updatedAt == request.time;
@@ -2938,7 +2928,7 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().createdByEmail == existing().createdByEmail &&
         incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(showId);
+      allow delete: if isAdmin();
     }
 
     function isValidLiveChatMessage(data, msgId) {
@@ -2948,7 +2938,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'showId', 'senderUid', 'senderName', 'body', 'isOfficial', 'hidden', 'createdAt'
         ]) &&
-        data.id == msgId && isValidId(msgId) &&
+        data.id == msgId &&
         data.showId is string && isValidId(data.showId) &&
         data.senderUid is string && isValidId(data.senderUid) &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
@@ -2972,7 +2962,7 @@ service cloud.firestore {
         incoming().showId == existing().showId &&
         incoming().senderUid == existing().senderUid &&
         incoming().createdAt == existing().createdAt;
-      allow delete: if isAdmin() && isValidId(msgId);
+      allow delete: if isAdmin();
     }
 
     function isValidLiveModerationLog(data, logId) {
@@ -2982,7 +2972,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'showId', 'actorEmail', 'action', 'targetId', 'summary', 'createdAt'
         ]) &&
-        data.id == logId && isValidId(logId) &&
+        data.id == logId &&
         data.showId is string && isValidId(data.showId) &&
         data.actorEmail is string && data.actorEmail.size() <= 180 &&
         data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
@@ -2992,12 +2982,438 @@ service cloud.firestore {
     }
 
     match /liveModerationLogs/{logId} {
-      allow get: if isAdmin() && isValidId(logId);
-      allow list: if isAdmin();
+      allow read: if isAdmin();
       allow create: if isAdmin() && isValidId(logId) &&
         isValidLiveModerationLog(incoming(), logId) &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // ---------- PARTIE 5 : SON-MESSAGING-004 ----------
+
+    function isValidConversation(data, convId) {
+      return data.keys().hasAll([
+          'id', 'participants', 'participantNames', 'type', 'conversationStatus', 'unreadBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'participants', 'participantNames', 'type', 'subject',
+          'conversationStatus', 'lastMessagePreview', 'lastSenderId', 'unreadBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == convId &&
+        data.participants is list && data.participants.size() >= 2 && data.participants.size() <= 10 &&
+        data.participantNames is map && data.participantNames.size() <= 10 &&
+        data.type in ['direct', 'artist', 'support'] &&
+        isStringOpt(data, 'subject', 140) &&
+        data.conversationStatus in ['active', 'archived', 'reported', 'closed'] &&
+        isStringOpt(data, 'lastMessagePreview', 240) &&
+        isStringOpt(data, 'lastSenderId', 128) &&
+        data.unreadBy is map && data.unreadBy.size() <= 10 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /conversations/{convId} {
+      allow get: if isSignedIn() && isValidId(convId) && (
+        request.auth.uid in existing().participants ||
+        (isAdmin() && (existing().type == 'support' || existing().conversationStatus == 'reported'))
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in existing().participants ||
+        (isAdmin() && (existing().type == 'support' || existing().conversationStatus == 'reported'))
+      );
+      allow create: if isSignedIn() && isValidId(convId) &&
+        isValidConversation(incoming(), convId) &&
+        request.auth.uid in incoming().participants &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(convId) &&
+        isValidConversation(incoming(), convId) &&
+        incoming().id == existing().id &&
+        incoming().participants == existing().participants &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          request.auth.uid in existing().participants ||
+          (isAdmin() && (existing().type == 'support' || existing().conversationStatus == 'reported'))
+        );
+      allow delete: if isAdmin();
+    }
+
+    function isValidChatMessage(data, msgId) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'participants', 'senderId', 'senderName',
+          'messageContent', 'messageStatus', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'conversationId', 'participants', 'senderId', 'senderName',
+          'messageContent', 'readAt', 'messageStatus', 'conversationStatus', 'createdAt'
+        ]) &&
+        data.id == msgId &&
+        data.conversationId is string && isValidId(data.conversationId) &&
+        data.participants is list && data.participants.size() >= 2 && data.participants.size() <= 10 &&
+        data.senderId is string && isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.messageContent is string && data.messageContent.size() >= 1 && data.messageContent.size() <= 2000 &&
+        isStringOpt(data, 'readAt', 48) &&
+        data.messageStatus in ['sent', 'delivered', 'read', 'reported'] &&
+        (!('conversationStatus' in data) || data.conversationStatus in ['active', 'archived', 'reported', 'closed']) &&
+        data.createdAt is timestamp;
+    }
+
+    match /chatMessages/{msgId} {
+      allow get: if isSignedIn() && isValidId(msgId) && (
+        request.auth.uid in existing().participants ||
+        (isAdmin() && existing().conversationStatus == 'reported')
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in existing().participants ||
+        (isAdmin() && existing().conversationStatus == 'reported')
+      );
+      allow create: if isSignedIn() && isValidId(msgId) &&
+        isValidChatMessage(incoming(), msgId) &&
+        incoming().senderId == request.auth.uid &&
+        request.auth.uid in incoming().participants &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(msgId) &&
+        isValidChatMessage(incoming(), msgId) &&
+        incoming().id == existing().id &&
+        incoming().conversationId == existing().conversationId &&
+        incoming().senderId == existing().senderId &&
+        incoming().participants == existing().participants &&
+        incoming().messageContent == existing().messageContent &&
+        incoming().createdAt == existing().createdAt && (
+          request.auth.uid in existing().participants ||
+          isAdmin()
+        );
+      allow delete: if isAdmin();
+    }
+
+    function isValidMessageReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'reporterUid', 'reporterName', 'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'conversationId', 'messageId', 'reportedUid',
+          'reporterUid', 'reporterName', 'reason', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == reportId &&
+        data.conversationId is string && isValidId(data.conversationId) &&
+        isStringOpt(data, 'messageId', 128) &&
+        isStringOpt(data, 'reportedUid', 128) &&
+        data.reporterUid is string && isValidId(data.reporterUid) &&
+        data.reporterName is string && data.reporterName.size() <= 120 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 600 &&
+        data.status in ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] &&
+        isStringOpt(data, 'adminNote', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /messageReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (isAdmin() || existing().reporterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().reporterUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        isValidMessageReport(incoming(), reportId) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'NEW' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reportId) &&
+        isValidMessageReport(incoming(), reportId) &&
+        incoming().id == existing().id &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    function isValidUserBlock(data, blockId) {
+      return data.keys().hasAll(['id', 'blockerUid', 'blockedUid', 'blockedName', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'blockerUid', 'blockedUid', 'blockedName', 'createdAt']) &&
+        data.id == blockId &&
+        data.blockerUid is string && isValidId(data.blockerUid) &&
+        data.blockedUid is string && isValidId(data.blockedUid) &&
+        data.blockedName is string && data.blockedName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    match /userBlocks/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && (isAdmin() || existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(blockId) &&
+        isValidUserBlock(incoming(), blockId) &&
+        incoming().blockerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(blockId) && (isAdmin() || existing().blockerUid == request.auth.uid);
+    }
+
+    function isValidArtistMessagingSettings(data, artistUid) {
+      return data.keys().hasAll(['artistUid', 'artistName', 'acceptFrom', 'updatedAt']) &&
+        data.keys().hasOnly(['artistUid', 'artistName', 'acceptFrom', 'autoReply', 'updatedAt']) &&
+        data.artistUid == artistUid && isValidId(artistUid) &&
+        data.artistName is string && data.artistName.size() <= 120 &&
+        data.acceptFrom in ['everyone', 'followers', 'none'] &&
+        isStringOpt(data, 'autoReply', 240) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /artistMessagingSettings/{artistUid} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isValidId(artistUid) &&
+        (isOwner(artistUid) || isAdmin()) &&
+        isValidArtistMessagingSettings(incoming(), artistUid) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    function isValidUserNotification(data, notifId) {
+      return data.keys().hasAll(['id', 'recipientUid', 'kind', 'title', 'body', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'recipientUid', 'kind', 'title', 'body', 'conversationId', 'isRead', 'createdAt']) &&
+        data.id == notifId &&
+        data.recipientUid is string && isValidId(data.recipientUid) &&
+        data.kind in ['message', 'support', 'trophy', 'system'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 400 &&
+        isStringOpt(data, 'conversationId', 128) &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    match /userNotifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (isAdmin() || existing().recipientUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().recipientUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(notifId) &&
+        isValidUserNotification(incoming(), notifId) &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(notifId) && (
+        isAdmin() || (
+          existing().recipientUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) &&
+          incoming().isRead is bool
+        )
+      );
+      allow delete: if isSignedIn() && isValidId(notifId) && (isAdmin() || existing().recipientUid == request.auth.uid);
+    }
+
+    // ---------- IA SUPRÊME, CATALOGUE PRIVÉ & AGENT SECRET VOCAL (ADMIN ONLY) ----------
+
+    function isValidSupremeFeatureRequest(data, reqId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'priority', 'status', 'prompt',
+          'aiReply', 'executionPlan', 'actionType', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'priority', 'status', 'prompt',
+          'aiReply', 'executionPlan', 'actionType', 'actionSummary',
+          'actionPayload', 'eventPlan', 'executedAt', 'executionResult',
+          'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == reqId &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.status in ['PROPOSED', 'IN_PROGRESS', 'EXECUTED', 'ARCHIVED'] &&
+        data.prompt is string && data.prompt.size() >= 2 && data.prompt.size() <= 2000 &&
+        data.aiReply is string && data.aiReply.size() >= 1 && data.aiReply.size() <= 4000 &&
+        data.executionPlan is list && data.executionPlan.size() <= 20 &&
+        data.actionType in [
+          'none', 'create_event', 'create_announcement', 'update_currency',
+          'create_ai_agent', 'create_catalog', 'send_global_notification', 'toggle_autopilot'
+        ] &&
+        isStringOpt(data, 'actionSummary', 300) &&
+        (!('actionPayload' in data) || (data.actionPayload is map && data.actionPayload.size() <= 16)) &&
+        (!('eventPlan' in data) || (data.eventPlan is map && data.eventPlan.size() <= 16)) &&
+        isStringOpt(data, 'executedAt', 60) &&
+        isStringOpt(data, 'executionResult', 500) &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 180 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /supremeFeatureRequests/{reqId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(reqId) &&
+        isValidSupremeFeatureRequest(incoming(), reqId) &&
+        incoming().updatedAt == request.time &&
+        (resource == null
+          ? incoming().createdAt == request.time
+          : (incoming().id == existing().id && incoming().createdAt == existing().createdAt));
+      allow delete: if isAdmin();
+    }
+
+    function isValidSecretVoiceAgentConfig(data, cfgId) {
+      return data.keys().hasAll([
+          'id', 'name', 'codename', 'role', 'voice', 'voiceStyle',
+          'instructions', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'codename', 'role', 'voice', 'voiceStyle',
+          'instructions', 'updatedByEmail', 'updatedAt'
+        ]) &&
+        data.id == cfgId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.codename is string && data.codename.size() >= 1 && data.codename.size() <= 40 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 180 &&
+        data.voice in ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'] &&
+        data.voiceStyle is string && data.voiceStyle.size() <= 160 &&
+        data.instructions is string && data.instructions.size() <= 1000 &&
+        data.updatedByEmail is string && data.updatedByEmail.size() <= 180 &&
+        data.updatedAt is timestamp;
+    }
+
+    match /secretVoiceAgentConfig/{cfgId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(cfgId) &&
+        isValidSecretVoiceAgentConfig(incoming(), cfgId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    function isValidAgentOrder(data, orderId) {
+      return data.keys().hasAll([
+          'id', 'agentName', 'channel', 'commandText', 'aiReply',
+          'voiceReply', 'actionType', 'status', 'issuedByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'agentName', 'channel', 'commandText', 'aiReply',
+          'voiceReply', 'actionType', 'actionSummary', 'status',
+          'executionResult', 'issuedByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == orderId &&
+        data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 60 &&
+        data.channel in ['voice', 'text'] &&
+        data.commandText is string && data.commandText.size() >= 1 && data.commandText.size() <= 2000 &&
+        data.aiReply is string && data.aiReply.size() <= 3000 &&
+        data.voiceReply is string && data.voiceReply.size() <= 1000 &&
+        data.actionType in [
+          'none', 'create_event', 'create_announcement', 'update_currency',
+          'create_ai_agent', 'create_catalog', 'send_global_notification', 'toggle_autopilot'
+        ] &&
+        isStringOpt(data, 'actionSummary', 300) &&
+        data.status in ['PENDING', 'EXECUTED', 'FAILED'] &&
+        isStringOpt(data, 'executionResult', 500) &&
+        data.issuedByEmail is string && data.issuedByEmail.size() <= 180 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /agentOrders/{orderId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(orderId) &&
+        isValidAgentOrder(incoming(), orderId) &&
+        incoming().updatedAt == request.time &&
+        (resource == null
+          ? incoming().createdAt == request.time
+          : (incoming().id == existing().id && incoming().createdAt == existing().createdAt));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- PARTIE 7 : SON-ENGINE-004 (ADMIN ONLY, SEPARATELY VERSIONED) ----------
+
+    match /controlEngineVersions/{verId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(verId) &&
+        incoming().keys().hasAll(['id', 'versionNumber', 'label', 'status', 'snapshot', 'createdByEmail', 'createdAt', 'updatedAt']) &&
+        incoming().id == verId &&
+        incoming().versionNumber is number &&
+        incoming().label is string && incoming().label.size() <= 160 &&
+        incoming().status in ['DRAFT', 'PREVIEWED', 'VALIDATED', 'PUBLISHED', 'ROLLED_BACK', 'REJECTED'] &&
+        incoming().snapshot is map && incoming().snapshot.size() <= 30 &&
+        incoming().updatedAt == request.time &&
+        (resource == null
+          ? incoming().createdAt == request.time
+          : (incoming().id == existing().id && incoming().createdAt == existing().createdAt));
+      allow delete: if isAdmin();
+    }
+
+    match /developmentChanges/{chgId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(chgId) &&
+        incoming().keys().hasAll(['id', 'changeCode', 'title', 'reason', 'status', 'requestedByEmail', 'createdAt', 'updatedAt']) &&
+        incoming().id == chgId &&
+        incoming().title is string && incoming().title.size() <= 180 &&
+        incoming().reason is string && incoming().reason.size() <= 2000 &&
+        incoming().status in [
+          'CHANGE_REQUESTED', 'ANALYSIS', 'CODE_PATCH_CREATED', 'DIFF_REVIEW',
+          'TESTING', 'STAGING', 'AWAITING_APPROVAL', 'DEPLOYING',
+          'PUBLISHED', 'FAILED', 'ROLLED_BACK'
+        ] &&
+        incoming().updatedAt == request.time &&
+        (resource == null
+          ? incoming().createdAt == request.time
+          : (incoming().id == existing().id && incoming().createdAt == existing().createdAt));
+      allow delete: if isAdmin();
+    }
+
+    match /sonoraReleases/{relId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(relId) &&
+        incoming().keys().hasAll(['id', 'engineType', 'releaseTag', 'title', 'sourceVersionId', 'status', 'isLiveInProduction', 'approvedByEmail', 'createdAt']) &&
+        incoming().id == relId &&
+        incoming().engineType in ['control', 'development', 'design_system', 'content'] &&
+        incoming().status in [
+          'DRAFT', 'BUILDING', 'TESTING', 'STAGING', 'AWAITING_APPROVAL',
+          'DEPLOYING', 'PUBLISHED', 'FAILED', 'ROLLED_BACK', 'STAGED'
+        ] &&
+        incoming().isLiveInProduction is bool &&
+        (resource == null ? incoming().createdAt == request.time : incoming().id == existing().id);
+      allow delete: if isAdmin();
+    }
+
+    match /designSystemComponents/{compId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(compId) &&
+        incoming().keys().hasAll(['id', 'name', 'category', 'version', 'status', 'updatedAt']) &&
+        incoming().id == compId &&
+        incoming().status in ['active', 'draft', 'deprecated'] &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /promoProducts/{prodId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(prodId) &&
+        incoming().keys().hasAll(['id', 'title', 'category', 'isActive', 'updatedAt']) &&
+        incoming().id == prodId &&
+        incoming().isActive is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /permissionAssignments/{assignmentId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(assignmentId) &&
+        incoming().keys().hasAll(['id', 'userUid', 'userEmail', 'role', 'suspended', 'updatedAt']) &&
+        incoming().id == assignmentId &&
+        incoming().role in [
+          'FOUNDER', 'ADMIN', 'LIVE_MANAGER', 'MEDIA_MANAGER',
+          'COMMUNICATION_MANAGER', 'DESIGNER', 'AI_AGENT', 'ARTIST', 'LISTENER'
+        ] &&
+        incoming().suspended is bool &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /uiQualityReports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidId(reportId) &&
+        incoming().keys().hasAll(['id', 'scorePct', 'passCount', 'warnCount', 'failCount', 'runByEmail', 'createdAt']) &&
+        incoming().id == reportId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /userFollows/{followId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(followId) &&
+        incoming().keys().hasAll(['id', 'followerUid', 'followerName', 'targetArtistId', 'targetArtistName', 'createdAt']) &&
+        incoming().id == followId &&
+        incoming().followerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && (isAdmin() || existing().followerUid == request.auth.uid);
     }
   }
 }

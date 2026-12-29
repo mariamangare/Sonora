@@ -41,7 +41,7 @@ export type RequestStatus =
 export type AdminRolePreset = 'super_admin' | 'finance_agent' | 'support_moderator';
 export type UserRole = 'listener' | 'artist' | 'admin';
 export type AccountType = 'listener' | 'artist' | 'producer' | 'composer_rights' | 'admin';
-export type ReleaseType = 'single' | 'ep' | 'album';
+export type ReleaseType = 'single' | 'ep' | 'album' | 'homemade';
 
 export interface TrackCredits {
   producer?: string;
@@ -109,6 +109,9 @@ export interface UserProfile {
   suspendedReason?: string;
   isBlocked?: boolean;
   blockedReason?: string;
+  trophyHallTheme?: TrophyHallTheme;
+  trophyHallTitle?: string;
+  followerCount?: number;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -135,6 +138,9 @@ export interface SponsorAd {
   budgetLabel?: string;
   isActive: boolean;
   sortOrder?: number;
+  colorHex?: string;
+  pinToTop?: boolean;
+  isAiCategory?: boolean;
   updatedAt?: unknown;
 }
 
@@ -287,6 +293,10 @@ export interface Track {
   retentionPct?: number;
   status: 'published' | 'draft';
   ownerUid: string;
+  isAiGenerated?: boolean;
+  aiModelNote?: string;
+  isHomemade?: boolean;
+  independentArtist?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -476,6 +486,7 @@ export interface ArtistComment {
 
 export interface ArtistProfile {
   id: string;
+  ownerUid?: string;
   name: string;
   genre: string;
   roleLabel?: string;
@@ -765,6 +776,17 @@ export interface FinancialAuditLog {
     | 'challenge'
     | 'support'
     | 'org_settings'
+    | 'control_engine'
+    | 'dev_engine'
+    | 'release'
+    | 'permission_policy'
+    | 'design_system'
+    | 'wallpaper'
+    | 'promo_product'
+    | 'permission'
+    | 'quality_engine'
+    | 'trophy_hall'
+    | 'social_follow'
     | 'vote_payment'
     | 'trophy_card'
     | 'interface_ref'
@@ -777,6 +799,8 @@ export interface FinancialAuditLog {
     | 'ai_chat'
     | 'live_show'
     | 'live_chat'
+    | 'supreme_ai'
+    | 'agent_order'
     | 'daily_chart'
     | 'conversation'
     | 'message_report'
@@ -2019,6 +2043,512 @@ export interface UserNotificationRecord {
   createdAt?: unknown;
 }
 
+// ---------- IA SUPRÊME, CATALOGUE PRIVÉ & AGENT SECRET VOCAL ----------
 
+export type SupremeAiActionType =
+  | 'none'
+  | 'create_event'
+  | 'create_announcement'
+  | 'update_currency'
+  | 'create_ai_agent'
+  | 'create_catalog'
+  | 'send_global_notification'
+  | 'toggle_autopilot';
 
+export type SupremeFeatureStatus = 'PROPOSED' | 'IN_PROGRESS' | 'EXECUTED' | 'ARCHIVED';
 
+export interface SupremeEventPlan {
+  title?: string;
+  city?: string;
+  country?: string;
+  dateLabel?: string;
+  description?: string;
+  entryRule?: string;
+  prizes?: string;
+  checklist?: string[];
+}
+
+export interface SupremeActionPayload {
+  title?: string;
+  body?: string;
+  currencyName?: string;
+  currencySymbol?: string;
+  name?: string;
+  domain?: string;
+  mission?: string;
+  description?: string;
+  genre?: string;
+  enabled?: boolean;
+}
+
+export interface SupremeFeatureRequest {
+  id: string;
+  title: string;
+  category: string;
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  status: SupremeFeatureStatus;
+  prompt: string;
+  aiReply: string;
+  executionPlan: string[];
+  actionType: SupremeAiActionType;
+  actionSummary?: string;
+  actionPayload?: SupremeActionPayload;
+  eventPlan?: SupremeEventPlan;
+  executedAt?: string;
+  executionResult?: string;
+  createdByEmail: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SecretVoiceAgentConfig {
+  id: string;
+  name: string;
+  codename: string;
+  role: string;
+  voice: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
+  voiceStyle: string;
+  instructions: string;
+  updatedByEmail: string;
+  updatedAt?: unknown;
+}
+
+export interface AgentOrderRecord {
+  id: string;
+  agentName: string;
+  channel: 'voice' | 'text';
+  commandText: string;
+  aiReply: string;
+  voiceReply: string;
+  actionType: SupremeAiActionType;
+  actionSummary?: string;
+  status: 'PENDING' | 'EXECUTED' | 'FAILED';
+  executionResult?: string;
+  issuedByEmail: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+// ---------- PARTIE 7 : SON-ENGINE-004 (CONTROL ENGINE & DEVELOPMENT ENGINE) ----------
+
+export type ControlEngineVersionStatus =
+  | 'DRAFT'
+  | 'PREVIEWED'
+  | 'VALIDATED'
+  | 'PUBLISHED'
+  | 'ROLLED_BACK'
+  | 'REJECTED';
+
+export interface ControlEngineColorTokens {
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  surfaceBgColor: string;
+  textColor: string;
+}
+
+export interface ControlEngineMenuConfig {
+  id: string;
+  label: string;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface ControlEngineFeatureFlags {
+  promoLaunchScreenEnabled: boolean;
+  imageAdsEnabled: boolean;
+  videoAdsEnabled: boolean;
+  messagingEnabled: boolean;
+  artistStudioEnabled: boolean;
+  liveShowsEnabled: boolean;
+  awardsEnabled: boolean;
+  subscriptionsEnabled: boolean;
+  offlinePwaBannerEnabled: boolean;
+}
+
+export interface ControlEngineDisplaySettings {
+  promoLaunchSkipAfterSec: number;
+  promoImageDurationSec: number;
+  homeFeaturedLimit: number;
+  dailyChartRefreshEnabled: boolean;
+  compactMobileCards: boolean;
+  showSponsorBadgeOnAds: boolean;
+}
+
+export interface ControlEngineRolePermission {
+  canEditBranding: boolean;
+  canEditPricing: boolean;
+  canEditAdsAndEvents: boolean;
+  canEditMenusAndFlags: boolean;
+  canValidateControl: boolean;
+  canPublishControl: boolean;
+  canRollbackControl: boolean;
+  canProposeDevChange: boolean;
+  canApproveDevChange: boolean;
+}
+
+export interface ControlEngineSnapshot {
+  // Logos, photos & bannières
+  brandName: string;
+  tagline: string;
+  logoDataUrl?: string;
+  logoBgColor: string;
+  logoIconColor: string;
+  logoShape: 'circle' | 'rounded' | 'diamond';
+  logoIcon: 'music' | 'disc' | 'radio' | 'sparkles' | 'zap';
+  heroBannerDataUrl?: string;
+  // Couleurs
+  colors: ControlEngineColorTokens;
+  // Textes
+  heroKicker: string;
+  heroHeadline: string;
+  heroSubtitle: string;
+  heroCtaLabel: string;
+  supportNote: string;
+  // Menus, catégories & catalogues
+  menus: ControlEngineMenuConfig[];
+  featuredCategories: string[];
+  activeCatalogCount: number;
+  // Tarifs & offres
+  currencyName: string;
+  currencySymbol: string;
+  minTrackPrice: number;
+  maxTrackPrice: number;
+  processingFeePct: number;
+  activePlanCount: number;
+  // Permissions configurables (SONORA_PERMISSION_ENGINE)
+  permissions: {
+    super_admin: ControlEngineRolePermission;
+    finance_agent: ControlEngineRolePermission;
+    support_moderator: ControlEngineRolePermission;
+  };
+  // Fonctionnalités activables / désactivables
+  featureFlags: ControlEngineFeatureFlags;
+  // Paramètres d'affichage (incl. vidéo/image pub à l'écran)
+  displaySettings: ControlEngineDisplaySettings;
+}
+
+export interface ControlEngineVersionRecord {
+  id: string;
+  versionNumber: number;
+  label: string;
+  summary: string;
+  status: ControlEngineVersionStatus;
+  snapshot: ControlEngineSnapshot;
+  changedSections: string[];
+  validationErrors?: string[];
+  createdByEmail: string;
+  validatedByEmail?: string;
+  validatedAt?: string;
+  publishedByEmail?: string;
+  publishedAt?: string;
+  rolledBackFromVersionId?: string;
+  rejectionReason?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type DevChangeLifecycleStatus =
+  | 'CHANGE_REQUESTED'
+  | 'ANALYSIS'
+  | 'CODE_PATCH_CREATED'
+  | 'DIFF_REVIEW'
+  | 'TESTING'
+  | 'STAGING'
+  | 'AWAITING_APPROVAL'
+  | 'DEPLOYING'
+  | 'PUBLISHED'
+  | 'FAILED'
+  | 'ROLLED_BACK';
+
+export interface DevTestCheckResult {
+  name: string;
+  command: string;
+  passed: boolean;
+  exitCode: number;
+  durationMs: number;
+  outputPreview: string;
+}
+
+export interface DevChangeRecord {
+  id: string;
+  changeCode: string;
+  title: string;
+  reason: string;
+  moduleName: string;
+  riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  status: DevChangeLifecycleStatus;
+  affectedFiles: string[];
+  patchSummary: string;
+  patchDiff: string;
+  identifiedRisks: string[];
+  testResults: DevTestCheckResult[];
+  errors: string[];
+  rollbackPlan: string;
+  stagingNotes?: string;
+  founderDecision?: 'pending' | 'accepted' | 'rejected' | 'revision_requested';
+  founderComment?: string;
+  founderReviewedBy?: string;
+  founderReviewedAt?: string;
+  isLiveDeployed: boolean;
+  requestedByEmail: string;
+  statusHistory: Array<{
+    status: DevChangeLifecycleStatus;
+    actorEmail: string;
+    note: string;
+    at: string;
+  }>;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ReleaseCategory = 'content' | 'config' | 'source_code';
+
+export type ReleaseStatus =
+  | 'DRAFT'
+  | 'BUILDING'
+  | 'TESTING'
+  | 'STAGING'
+  | 'AWAITING_APPROVAL'
+  | 'DEPLOYING'
+  | 'PUBLISHED'
+  | 'FAILED'
+  | 'ROLLED_BACK'
+  | 'STAGED';
+
+export interface SonoraReleaseRecord {
+  id: string;
+  engineType: 'control' | 'development' | 'design_system' | 'content';
+  category?: ReleaseCategory;
+  releaseTag: string;
+  title: string;
+  summary: string;
+  sourceVersionId: string;
+  status: ReleaseStatus;
+  isLiveInProduction: boolean;
+  approvedByEmail: string;
+  changesList?: string[];
+  testResults?: DevTestCheckResult[];
+  validationHistory?: Array<{
+    action: string;
+    actorEmail: string;
+    note: string;
+    at: string;
+  }>;
+  designSnapshot?: DesignSystemTokens;
+  notes?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+// ---------- PARTIE 8 : SON-RELEASE-DESIGN-004 (DESIGN SYSTEM) ----------
+
+export interface DesignSystemTokens {
+  version: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  surfaceColor: string;
+  surfaceAltColor: string;
+  textColor: string;
+  textMutedColor: string;
+  borderColor: string;
+  fontFamilyDisplay: string;
+  fontFamilyBody: string;
+  baseFontSizePx: number;
+  headingWeight: number;
+  cardRadiusPx: number;
+  buttonRadiusPx: number;
+  sectionGapPx: number;
+  buttonSize: 'compact' | 'generous' | 'hero';
+  mobileCols: number;
+  tabletCols: number;
+  desktopCols: number;
+  founderApproved: boolean;
+  updatedByEmail?: string;
+}
+
+export type DesignComponentCategory =
+  | 'button'
+  | 'card'
+  | 'list'
+  | 'menu'
+  | 'audio_player'
+  | 'navigation'
+  | 'form'
+  | 'interactive';
+
+export interface DesignSystemComponentRecord {
+  id: string;
+  name: string;
+  category: DesignComponentCategory;
+  purpose: string;
+  propsSpec: string;
+  visualStates: string[];
+  interactions: string;
+  responsiveRules: string;
+  version: string;
+  dependencies: string[];
+  status: 'active' | 'draft' | 'deprecated';
+  deprecationNote?: string;
+  founderLocked: boolean;
+  updatedByEmail: string;
+  updatedAt?: unknown;
+}
+
+// ---------- FONDS D'ÉCRAN (WALLPAPERS) & CATALOGUE PRODUITS PROMOTION ----------
+
+export interface AppWallpaperConfig {
+  enabled: boolean;
+  imageDataUrl?: string;
+  characterLabel?: string;
+  overlayOpacity: number;
+  blurPx: number;
+  fitMode: 'cover' | 'contain';
+  position: 'center' | 'top' | 'bottom';
+  updatedByEmail?: string;
+}
+
+export interface PromoProductItem {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  priceLabel: string;
+  ctaLabel: string;
+  targetUrl?: string;
+  badge?: string;
+  imageDataUrl?: string;
+  isActive: boolean;
+  sortOrder: number;
+  updatedAt?: unknown;
+}
+
+export interface SectorAgentResponse {
+  agentId: string;
+  agentName: string;
+  sector: string;
+  reply: string;
+  proposedAction: string;
+  executed: boolean;
+}
+
+// ---------- SALLE DES TROPHÉES & RÉSEAUX SOCIAUX ----------
+
+export type TrophyHallTheme =
+  | 'royal_gold'
+  | 'galactic_platinum'
+  | 'imperial_emerald'
+  | 'neon_stage'
+  | 'cosmic_obsidian';
+
+export interface UserFollowRecord {
+  id: string;
+  followerUid: string;
+  followerName: string;
+  followerPhotoUrl?: string;
+  targetArtistId: string;
+  targetArtistName: string;
+  targetArtistUid?: string;
+  createdAt?: unknown;
+}
+
+export interface SmartOrderInterpretation {
+  correctedText: string;
+  correctionsApplied: string[];
+  summary: string;
+  actionType:
+    | 'create_ranking'
+    | 'create_ai_category'
+    | 'create_top_catalog'
+    | 'create_event'
+    | 'create_announcement'
+    | 'create_trophy_brief'
+    | 'none';
+  confidence: number;
+  payload: {
+    title?: string;
+    description?: string;
+    country?: string;
+    category?: string;
+    colorHex?: string;
+    pinToTop?: boolean;
+    isAiCategory?: boolean;
+    body?: string;
+    dateLabel?: string;
+    prizes?: string;
+    recipientName?: string;
+  };
+}
+
+// ---------- PARTIE 9 : SON-QUALITY-SECURITY-004 ----------
+
+export type SonoraPlatformRole =
+  | 'FOUNDER'
+  | 'ADMIN'
+  | 'LIVE_MANAGER'
+  | 'MEDIA_MANAGER'
+  | 'COMMUNICATION_MANAGER'
+  | 'DESIGNER'
+  | 'AI_AGENT'
+  | 'ARTIST'
+  | 'LISTENER';
+
+export type SonoraPermissionKey =
+  | 'access_admin_console'
+  | 'manage_permissions'
+  | 'manage_finances'
+  | 'manage_payments'
+  | 'manage_releases'
+  | 'manage_source_code'
+  | 'manage_design_system'
+  | 'manage_media'
+  | 'manage_live'
+  | 'manage_communications'
+  | 'view_private_conversations'
+  | 'manage_ai_agents'
+  | 'publish_official'
+  | 'manage_trophies'
+  | 'publish_tracks';
+
+export interface PermissionAssignmentRecord {
+  id: string;
+  userUid: string;
+  userEmail: string;
+  userName: string;
+  role: SonoraPlatformRole;
+  customPermissions: SonoraPermissionKey[];
+  suspended: boolean;
+  reason?: string;
+  assignedByEmail: string;
+  updatedAt?: unknown;
+}
+
+export type UiQualityCheckStatus = 'PASS' | 'WARN' | 'FAIL';
+
+export interface UiQualityTestResult {
+  id: string;
+  category:
+    | 'design_system'
+    | 'responsive'
+    | 'interactions'
+    | 'audio_media'
+    | 'backend_api'
+    | 'permissions'
+    | 'services';
+  label: string;
+  status: UiQualityCheckStatus;
+  detail: string;
+  testedAt: string;
+}
+
+export interface UiQualityReportRecord {
+  id: string;
+  scorePct: number;
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  viewportTested: string;
+  results: UiQualityTestResult[];
+  runByEmail: string;
+  createdAt?: unknown;
+}

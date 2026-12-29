@@ -109,6 +109,11 @@ interface AdminCreatorEcosystemPanelProps {
     ceremonyId?: string;
     customImageDataUrl?: string;
     catalogCardDataUrl?: string;
+    sponsorName?: string;
+    sponsorLogoDataUrl?: string;
+    deliveryStatus?: 'pending' | 'verified' | 'delivered';
+    verifiedByAgent?: string;
+    publicShowcase?: boolean;
   }) => Promise<void>;
   onSaveSocialChart: (chart: Omit<SocialChart, 'updatedAt'>) => Promise<void>;
   onDeleteSocialChart: (id: string) => Promise<void>;

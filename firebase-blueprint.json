@@ -246,6 +246,9 @@
         "trackIds": { "type": "array" },
         "isActive": { "type": "boolean" },
         "sortOrder": { "type": "number" },
+        "colorHex": { "type": "string", "maxLength": 24 },
+        "pinToTop": { "type": "boolean" },
+        "isAiCategory": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "trackIds", "isActive", "updatedAt"]
@@ -1073,6 +1076,74 @@
     "/liveModerationLogs/{logId}": {
       "schema": { "type": "object" },
       "description": "Immutable admin moderation audit log for Sonora Live chat and control room actions."
+    },
+    "/conversations/{convId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_MESSAGING_CENTER private conversations accessible only to participants, or admins strictly for support/reported threads."
+    },
+    "/chatMessages/{msgId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_MESSAGING_CENTER private message history with read receipts and status."
+    },
+    "/messageReports/{reportId}": {
+      "schema": { "type": "object" },
+      "description": "User reports of conversations or messages for audited moderation review."
+    },
+    "/userBlocks/{blockId}": {
+      "schema": { "type": "object" },
+      "description": "Per-user block list preventing unwanted direct messages."
+    },
+    "/artistMessagingSettings/{artistUid}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_ARTIST_MESSAGING reception policy (everyone, followers, none) and optional auto-reply."
+    },
+    "/userNotifications/{notifId}": {
+      "schema": { "type": "object" },
+      "description": "User notifications linked directly to conversations, support updates, and trophies."
+    },
+    "/supremeFeatureRequests/{reqId}": {
+      "schema": { "type": "object" },
+      "description": "Admin-only private catalog of Supreme AI feature requests, specs, event plans, and execution statuses."
+    },
+    "/secretVoiceAgentConfig/{cfgId}": {
+      "schema": { "type": "object" },
+      "description": "Admin-only configurable persona and voice parameters for the Secret Voice Agent (Zola)."
+    },
+    "/agentOrders/{orderId}": {
+      "schema": { "type": "object" },
+      "description": "Admin-only log of vocal and text executive orders executed by platform agents."
+    },
+    "/controlEngineVersions/{verId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_CONTROL_ENGINE separately versioned configurable platform snapshots (GET/PATCH/VALIDATE/PUBLISH/ROLLBACK)."
+    },
+    "/developmentChanges/{chgId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_DEVELOPMENT_ENGINE technical change requests, patches, diffs, real test results, and founder approvals."
+    },
+    "/sonoraReleases/{relId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_RELEASE_MANAGER unified release ledger distinguishing content, config, and source_code releases with 9 mandatory statuses."
+    },
+    "/designSystemComponents/{compId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_DESIGN_SYSTEM documented shared UI component registry with founder lock and non-silent deprecation."
+    },
+    "/promoProducts/{prodId}": {
+      "schema": { "type": "object" },
+      "description": "Publicly displayed catalog of promotional products, offers, and featured merch managed by admins."
+    },
+    "/permissionAssignments/{assignmentId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_PERMISSION_ENGINE role assignments and suspensions for the 9 official platform roles (admin-only)."
+    },
+    "/uiQualityReports/{reportId}": {
+      "schema": { "type": "object" },
+      "description": "SONORA_UI_QUALITY_ENGINE persisted functional, responsive, and backend connectivity audit reports (admin-only)."
+    },
+    "/userFollows/{followId}": {
+      "schema": { "type": "object" },
+      "description": "Social graph tracking real user followers and artist subscriptions."
     }
   }
 }

@@ -9,7 +9,9 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Code2,
   Coins,
+  Cpu,
   CreditCard,
   FileWarning,
   Flag,
@@ -29,6 +31,7 @@ import {
   Save,
   Scale,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Trash2,
@@ -125,6 +128,26 @@ import {
   LiveShow,
   LiveChatMessage,
   LiveModerationLog,
+  ChatMessageRecord,
+  ConversationRecord,
+  MessageReportRecord,
+  AgentOrderRecord,
+  SecretVoiceAgentConfig,
+  SupremeActionPayload,
+  SupremeAiActionType,
+  SupremeEventPlan,
+  SupremeFeatureRequest,
+  SupremeFeatureStatus,
+  ControlEngineSnapshot,
+  ControlEngineVersionRecord,
+  DevChangeRecord,
+  SonoraReleaseRecord,
+  AppWallpaperConfig,
+  DesignSystemComponentRecord,
+  DesignSystemTokens,
+  PromoProductItem,
+  ReleaseCategory,
+  ReleaseStatus,
 } from '../types';
 import { formatMoney, getLocalVideoUrl } from '../utils/mediaStorage';
 import { formatTsDate, normalizePaymentRef, REQUEST_STATUS_META } from '../utils/financeEngine';
@@ -161,9 +184,24 @@ import { AdminDesignMediaHub } from './AdminDesignMediaHub';
 import { AdminAiCatalogPanel } from './AdminAiCatalogPanel';
 import { AdminPublicationMediaPanel } from './AdminPublicationMediaPanel';
 import { AdminLiveProductionStudio } from './AdminLiveProductionStudio';
+import { AdminSupportInboxPanel } from './AdminSupportInboxPanel';
+import { AdminSupremeAiPanel } from './AdminSupremeAiPanel';
+import { AdminControlEnginePanel } from './AdminControlEnginePanel';
+import { AdminDevelopmentEnginePanel } from './AdminDevelopmentEnginePanel';
+import { AdminReleaseManagerPanel } from './AdminReleaseManagerPanel';
+import { AdminDesignSystemPanel } from './AdminDesignSystemPanel';
+import { AdminWallpaperPromosPanel } from './AdminWallpaperPromosPanel';
+import { AdminSectorOrchestratorPanel } from './AdminSectorOrchestratorPanel';
 
 type AdminTab =
   | 'overview'
+  | 'supreme_ai'
+  | 'orchestrator'
+  | 'control_engine'
+  | 'dev_engine'
+  | 'release_manager'
+  | 'design_system'
+  | 'wallpapers_promos'
   | 'validations'
   | 'payouts'
   | 'finance_reports'
@@ -173,6 +211,7 @@ type AdminTab =
   | 'ads_manager'
   | 'admin_publications'
   | 'live_studio'
+  | 'support_inbox'
   | 'reports'
   | 'verifications'
   | 'messages'
@@ -379,6 +418,11 @@ interface AdminConsoleViewProps {
     ceremonyId?: string;
     customImageDataUrl?: string;
     catalogCardDataUrl?: string;
+    sponsorName?: string;
+    sponsorLogoDataUrl?: string;
+    deliveryStatus?: 'pending' | 'verified' | 'delivered';
+    verifiedByAgent?: string;
+    publicShowcase?: boolean;
   }) => Promise<void>;
   onSaveSocialChart?: (chart: Omit<SocialChart, 'updatedAt'>) => Promise<void>;
   onDeleteSocialChart?: (id: string) => Promise<void>;
@@ -496,6 +540,81 @@ interface AdminConsoleViewProps {
   onToggleHideLiveChat?: (msg: LiveChatMessage) => Promise<void>;
   onBlockLiveChatUser?: (show: LiveShow, uid: string, label: string) => Promise<void>;
   onLogLiveModeration?: (showId: string, action: string, targetId: string, summary: string) => Promise<void>;
+  messageReports?: MessageReportRecord[];
+  conversations?: ConversationRecord[];
+  chatMessages?: ChatMessageRecord[];
+  onAdminUpdateSupportTicket?: (ticket: SupportTicket, patch: Partial<SupportTicket>, auditSummary: string) => Promise<void>;
+  onAdminReplySupportTicket?: (ticket: SupportTicket, body: string) => Promise<void>;
+  onAdminAddSupportInternalNote?: (ticket: SupportTicket, note: string) => Promise<void>;
+  onAuditOpenReportedConversation?: (convId: string, reportId: string) => Promise<void>;
+  onUpdateMessageReportStatus?: (report: MessageReportRecord, status: MessageReportRecord['status'], adminNote: string) => Promise<void>;
+  supremeFeatureRequests?: SupremeFeatureRequest[];
+  voiceAgentConfig?: SecretVoiceAgentConfig | null;
+  agentOrders?: AgentOrderRecord[];
+  onSaveSupremeFeature?: (item: Omit<SupremeFeatureRequest, 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onUpdateSupremeFeatureStatus?: (item: SupremeFeatureRequest, status: SupremeFeatureStatus, executionResult?: string) => Promise<void>;
+  onDeleteSupremeFeature?: (id: string) => Promise<void>;
+  onSaveVoiceAgentConfig?: (cfg: Omit<SecretVoiceAgentConfig, 'updatedAt'>) => Promise<void>;
+  onSaveAgentOrder?: (order: Omit<AgentOrderRecord, 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onExecuteSupremeAction?: (payload: {
+    actionType: SupremeAiActionType;
+    actionSummary?: string;
+    actionPayload?: SupremeActionPayload;
+    eventPlan?: SupremeEventPlan;
+    sourceLabel: string;
+  }) => Promise<string>;
+  isFounder?: boolean;
+  controlEngineSnapshot?: ControlEngineSnapshot;
+  controlEngineVersions?: ControlEngineVersionRecord[];
+  devChanges?: DevChangeRecord[];
+  sonoraReleases?: SonoraReleaseRecord[];
+  activeControlVersionId?: string;
+  activeControlVersionNumber?: number;
+  onRefreshControlLive?: () => void;
+  onSaveControlDraft?: (label: string, summary: string, snapshot: ControlEngineSnapshot, changedSections: string[]) => Promise<ControlEngineVersionRecord>;
+  onMarkControlPreviewed?: (versionId: string) => Promise<void>;
+  onValidateControlVersion?: (versionId: string, passed: boolean, errors: string[], changedSections: string[]) => Promise<void>;
+  onPublishControlVersion?: (version: ControlEngineVersionRecord) => Promise<void>;
+  onRejectControlVersion?: (versionId: string, reason: string) => Promise<void>;
+  onRollbackControlVersion?: (version: ControlEngineVersionRecord) => Promise<void>;
+  onCreateDevChange?: (payload: {
+    title: string;
+    reason: string;
+    moduleName: string;
+    riskLevel: DevChangeRecord['riskLevel'];
+    affectedFiles: string[];
+    patchSummary: string;
+    patchDiff: string;
+    identifiedRisks: string[];
+    rollbackPlan: string;
+  }) => Promise<DevChangeRecord>;
+  onUpdateDevChange?: (id: string, patch: Partial<DevChangeRecord>, historyNote: string) => Promise<void>;
+  onRecordDevRelease?: (change: DevChangeRecord, status: SonoraReleaseRecord['status'], notes: string) => Promise<void>;
+  designSystemTokens?: DesignSystemTokens;
+  designSystemComponents?: DesignSystemComponentRecord[];
+  appWallpaper?: AppWallpaperConfig;
+  promoProducts?: PromoProductItem[];
+  onCreateRelease?: (payload: {
+    title: string;
+    summary: string;
+    category: ReleaseCategory;
+    changesList: string[];
+  }) => Promise<SonoraReleaseRecord>;
+  onUpdateReleaseStatus?: (
+    release: SonoraReleaseRecord,
+    nextStatus: ReleaseStatus,
+    note: string,
+    extra?: Partial<SonoraReleaseRecord>
+  ) => Promise<void>;
+  onRollbackRelease?: (release: SonoraReleaseRecord) => Promise<void>;
+  onPublishDesignTokens?: (nextTokens: DesignSystemTokens, note: string) => Promise<void>;
+  onSaveDesignComponent?: (comp: Omit<DesignSystemComponentRecord, 'updatedAt'>) => Promise<void>;
+  onDeprecateDesignComponent?: (comp: DesignSystemComponentRecord, reason: string) => Promise<void>;
+  onSaveWallpaper?: (cfg: AppWallpaperConfig) => Promise<void>;
+  onSavePromoProduct?: (item: Omit<PromoProductItem, 'updatedAt'>) => Promise<void>;
+  onDeletePromoProduct?: (id: string) => Promise<void>;
+  onSpawnSectorAgent?: (agent: { name: string; domain: string; roleTitle: string; mission: string }) => Promise<void>;
+  onOrchestratorDirectAction?: (actionType: string, payload: Record<string, unknown>) => Promise<string>;
   isEmailUnverified?: boolean;
   onResendVerification?: () => Promise<void>;
   onOpenPublishTrack: () => void;
@@ -683,6 +802,55 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   onToggleHideLiveChat,
   onBlockLiveChatUser,
   onLogLiveModeration,
+  messageReports = [],
+  conversations = [],
+  chatMessages = [],
+  onAdminUpdateSupportTicket,
+  onAdminReplySupportTicket,
+  onAdminAddSupportInternalNote,
+  onAuditOpenReportedConversation,
+  onUpdateMessageReportStatus,
+  supremeFeatureRequests = [],
+  voiceAgentConfig = null,
+  agentOrders = [],
+  onSaveSupremeFeature,
+  onUpdateSupremeFeatureStatus,
+  onDeleteSupremeFeature,
+  onSaveVoiceAgentConfig,
+  onSaveAgentOrder,
+  onExecuteSupremeAction,
+  isFounder = true,
+  controlEngineSnapshot,
+  controlEngineVersions = [],
+  devChanges = [],
+  sonoraReleases = [],
+  activeControlVersionId,
+  activeControlVersionNumber,
+  onRefreshControlLive,
+  onSaveControlDraft,
+  onMarkControlPreviewed,
+  onValidateControlVersion,
+  onPublishControlVersion,
+  onRejectControlVersion,
+  onRollbackControlVersion,
+  onCreateDevChange,
+  onUpdateDevChange,
+  onRecordDevRelease,
+  designSystemTokens,
+  designSystemComponents = [],
+  appWallpaper,
+  promoProducts = [],
+  onCreateRelease,
+  onUpdateReleaseStatus,
+  onRollbackRelease,
+  onPublishDesignTokens,
+  onSaveDesignComponent,
+  onDeprecateDesignComponent,
+  onSaveWallpaper,
+  onSavePromoProduct,
+  onDeletePromoProduct,
+  onSpawnSectorAgent,
+  onOrchestratorDirectAction,
   isEmailUnverified = false,
   onResendVerification,
   onOpenPublishTrack,
@@ -697,6 +865,13 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
   const [reviewError, setReviewError] = useState('');
   const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [aiProofLoading, setAiProofLoading] = useState(false);
+  const [aiProofReport, setAiProofReport] = useState<{
+    verdict: string;
+    summary: string;
+    checks: Array<{ label: string; ok: boolean; detail: string }>;
+    visualAnalysis?: string;
+  } | null>(null);
 
   // Plan editor state
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
@@ -1047,6 +1222,13 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
         {(
           [
             { id: 'overview', label: 'Vue centrale', icon: LayoutDashboard },
+            { id: 'supreme_ai', label: `IA Suprême & Vocal (${supremeFeatureRequests.length})`, icon: Sparkles },
+            { id: 'orchestrator', label: `Orchestrateur (${aiCatalogAgents.length})`, icon: Cpu },
+            { id: 'control_engine', label: `Control Engine (${controlEngineVersions.length})`, icon: SlidersHorizontal },
+            { id: 'dev_engine', label: `Dev Engine (${devChanges.length})`, icon: Code2 },
+            { id: 'release_manager', label: `Release Manager (${sonoraReleases.length})`, icon: History },
+            { id: 'design_system', label: `Design System (${designSystemComponents.length})`, icon: Palette },
+            { id: 'wallpapers_promos', label: `Fonds & Produits (${promoProducts.length})`, icon: ImageIcon },
             { id: 'validations', label: `Validations (${pendingCount})`, icon: CheckCircle2 },
             { id: 'payouts', label: `Reversements (${openPayoutsCount})`, icon: Banknote },
             { id: 'finance_reports', label: 'Rapports financiers', icon: BarChart3 },
@@ -1081,6 +1263,11 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               id: 'verifications',
               label: `Vérifications (${artistVerifications.filter((v) => v.status === 'pending').length})`,
               icon: BadgeCheck,
+            },
+            {
+              id: 'support_inbox',
+              label: `Support Inbox (${supportTickets.length + messageReports.filter((r) => r.status === 'NEW').length})`,
+              icon: MessageSquare,
             },
             { id: 'messages', label: 'Messagerie', icon: MessageSquare },
             { id: 'broadcasts', label: `Annonces (${announcements.length})`, icon: Radio },
@@ -1320,6 +1507,144 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
           />
         )}
 
+      {tab === 'supreme_ai' &&
+        onSaveSupremeFeature &&
+        onUpdateSupremeFeatureStatus &&
+        onDeleteSupremeFeature &&
+        onSaveVoiceAgentConfig &&
+        onSaveAgentOrder &&
+        onExecuteSupremeAction && (
+          <AdminSupremeAiPanel
+            actorEmail={primaryAdminEmail}
+            platformContext={{
+              currencyName: paymentConfig.currencyName,
+              currencySymbol: paymentConfig.currencySymbol,
+              tracksCount: tracks.length,
+              usersCount: users.length,
+              plansCount: plans.length,
+              festivalsCount: festivals.length,
+              pendingPayments: pendingCount,
+            }}
+            featureRequests={supremeFeatureRequests}
+            voiceAgentConfig={voiceAgentConfig}
+            agentOrders={agentOrders}
+            onSaveFeatureRequest={onSaveSupremeFeature}
+            onUpdateFeatureStatus={onUpdateSupremeFeatureStatus}
+            onDeleteFeatureRequest={onDeleteSupremeFeature}
+            onSaveVoiceAgentConfig={onSaveVoiceAgentConfig}
+            onSaveAgentOrder={onSaveAgentOrder}
+            onExecuteSupremeAction={onExecuteSupremeAction}
+          />
+        )}
+
+      {tab === 'control_engine' &&
+        controlEngineSnapshot &&
+        onRefreshControlLive &&
+        onSaveControlDraft &&
+        onMarkControlPreviewed &&
+        onValidateControlVersion &&
+        onPublishControlVersion &&
+        onRejectControlVersion &&
+        onRollbackControlVersion && (
+          <AdminControlEnginePanel
+            actorEmail={primaryAdminEmail}
+            adminRolePreset={adminRolePreset}
+            isFounder={isFounder}
+            liveSnapshot={controlEngineSnapshot}
+            versions={controlEngineVersions}
+            releases={sonoraReleases}
+            activeVersionId={activeControlVersionId}
+            activeVersionNumber={activeControlVersionNumber}
+            onRefreshLive={onRefreshControlLive}
+            onSaveDraft={onSaveControlDraft}
+            onMarkPreviewed={onMarkControlPreviewed}
+            onValidateVersion={onValidateControlVersion}
+            onPublishVersion={onPublishControlVersion}
+            onRejectVersion={onRejectControlVersion}
+            onRollbackToVersion={onRollbackControlVersion}
+          />
+        )}
+
+      {tab === 'dev_engine' &&
+        onCreateDevChange &&
+        onUpdateDevChange &&
+        onRecordDevRelease && (
+          <AdminDevelopmentEnginePanel
+            actorEmail={primaryAdminEmail}
+            isFounder={isFounder}
+            changes={devChanges}
+            releases={sonoraReleases}
+            onCreateChange={onCreateDevChange}
+            onUpdateChange={onUpdateDevChange}
+            onRecordDevRelease={onRecordDevRelease}
+          />
+        )}
+
+      {tab === 'orchestrator' &&
+        onSpawnSectorAgent &&
+        onOrchestratorDirectAction && (
+          <AdminSectorOrchestratorPanel
+            actorEmail={primaryAdminEmail}
+            agents={aiCatalogAgents}
+            platformContext={{
+              currencyName: paymentConfig.currencyName,
+              currencySymbol: paymentConfig.currencySymbol,
+              workflowMode: paymentConfig.workflowMode || 'manual_deposit',
+              tracksCount: tracks.length,
+              usersCount: users.length,
+              plansCount: plans.length,
+            }}
+            onSpawnSectorAgent={onSpawnSectorAgent}
+            onExecuteDirectAction={onOrchestratorDirectAction}
+          />
+        )}
+
+      {tab === 'release_manager' &&
+        onCreateRelease &&
+        onUpdateReleaseStatus &&
+        onRollbackRelease && (
+          <AdminReleaseManagerPanel
+            actorEmail={primaryAdminEmail}
+            isFounder={isFounder}
+            releases={sonoraReleases}
+            onCreateRelease={onCreateRelease}
+            onUpdateReleaseStatus={onUpdateReleaseStatus}
+            onRollbackRelease={onRollbackRelease}
+          />
+        )}
+
+      {tab === 'design_system' &&
+        designSystemTokens &&
+        onPublishDesignTokens &&
+        onSaveDesignComponent &&
+        onDeprecateDesignComponent && (
+          <AdminDesignSystemPanel
+            actorEmail={primaryAdminEmail}
+            isFounder={isFounder}
+            tokens={designSystemTokens}
+            components={designSystemComponents}
+            onPublishTokens={onPublishDesignTokens}
+            onSaveComponent={onSaveDesignComponent}
+            onDeprecateComponent={onDeprecateDesignComponent}
+          />
+        )}
+
+      {tab === 'wallpapers_promos' &&
+        appWallpaper &&
+        onSaveWallpaper &&
+        onSavePromoProduct &&
+        onDeletePromoProduct && (
+          <AdminWallpaperPromosPanel
+            actorEmail={primaryAdminEmail}
+            wallpaper={appWallpaper}
+            promoProducts={promoProducts}
+            onSaveWallpaper={onSaveWallpaper}
+            onSavePromoProduct={onSavePromoProduct}
+            onDeletePromoProduct={onDeletePromoProduct}
+            onJumpToTab={(t) => setTab(t)}
+          />
+        )}
+
       {/* TAB 1: VALIDATIONS */}
       {tab === 'validations' && (
         <div className="space-y-4">
@@ -1406,6 +1731,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                           setAdminNote(req.adminNote || req.infoRequestNote || req.rejectionReason || '');
                           setVerifiedIndependent(Boolean(req.verifiedIndependent));
                           setReviewError('');
+                          setAiProofReport(null);
                         }}
                         className="px-4 py-2 rounded-full bg-white text-black text-xs font-bold cursor-pointer"
                       >
@@ -1683,6 +2009,26 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
             onToggleHideChat={onToggleHideLiveChat}
             onBlockChatUser={onBlockLiveChatUser}
             onLogModeration={onLogLiveModeration}
+          />
+        )}
+
+      {tab === 'support_inbox' &&
+        onAdminUpdateSupportTicket &&
+        onAdminReplySupportTicket &&
+        onAdminAddSupportInternalNote &&
+        onAuditOpenReportedConversation &&
+        onUpdateMessageReportStatus && (
+          <AdminSupportInboxPanel
+            tickets={supportTickets}
+            messageReports={messageReports}
+            conversations={conversations}
+            chatMessages={chatMessages}
+            actorEmail={primaryAdminEmail}
+            onUpdateTicket={onAdminUpdateSupportTicket}
+            onReplyTicket={onAdminReplySupportTicket}
+            onAddInternalNote={onAdminAddSupportInternalNote}
+            onAuditOpenReportedConversation={onAuditOpenReportedConversation}
+            onUpdateReportStatus={onUpdateMessageReportStatus}
           />
         )}
 
@@ -2494,6 +2840,80 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   <img src={inspectingReq.videoPoster} alt="Aperçu vidéo" className="w-full max-h-60 object-contain rounded-lg bg-black border border-zinc-800" />
                 ) : (
                   <div className="h-32 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center text-xs text-zinc-500">Aucune vidéo</div>
+                )}
+              </div>
+
+              {/* AI Pre-Verification Agent */}
+              <div className="rounded-xl border border-purple-500/35 bg-purple-950/20 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-purple-200 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#FFB800]" />
+                    Agent IA de pré-vérification du dépôt
+                  </span>
+                  <button
+                    type="button"
+                    disabled={aiProofLoading}
+                    onClick={async () => {
+                      setAiProofLoading(true);
+                      setAiProofReport(null);
+                      try {
+                        const resp = await fetch('/api/ai/verify-payment-proof', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            expectedAmount: inspectingReq.amount,
+                            declaredAmount: inspectingReq.declaredAmount ?? inspectingReq.amount,
+                            currencySymbol: inspectingReq.currencySymbol,
+                            networkName: inspectingReq.networkName,
+                            senderPhone: inspectingReq.senderPhone,
+                            referenceCode: normRef || inspectingReq.referenceCode || '',
+                            duplicateRefDetected: Boolean(dupReq),
+                            screenshotDataUrl: inspectingReq.screenshotPreview || '',
+                          }),
+                        });
+                        const data = await resp.json();
+                        if (resp.ok) setAiProofReport(data);
+                        else setReviewError(data.error || 'Pré-vérification indisponible.');
+                      } catch {
+                        setReviewError('Impossible de joindre l’agent IA de pré-vérification.');
+                      } finally {
+                        setAiProofLoading(false);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-full bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {aiProofLoading ? 'Analyse en cours…' : 'Lancer la pré-vérification IA'}
+                  </button>
+                </div>
+                {aiProofReport && (
+                  <div className="space-y-2 text-[11px]">
+                    <p
+                      className={`font-bold ${
+                        aiProofReport.verdict === 'READY_TO_APPROVE' ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {aiProofReport.summary}
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-1.5">
+                      {aiProofReport.checks.map((c, idx) => (
+                        <div
+                          key={idx}
+                          className={`rounded-lg px-2.5 py-1.5 border ${
+                            c.ok
+                              ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-200'
+                              : 'bg-rose-950/30 border-rose-500/30 text-rose-200'
+                          }`}
+                        >
+                          <strong>{c.ok ? '✓' : '⚠'} {c.label} :</strong> {c.detail}
+                        </div>
+                      ))}
+                    </div>
+                    {aiProofReport.visualAnalysis && (
+                      <p className="text-zinc-200 bg-black/40 border border-zinc-700 rounded-lg p-2.5 leading-relaxed">
+                        <strong className="text-purple-300">Lecture capture :</strong> {aiProofReport.visualAnalysis}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 

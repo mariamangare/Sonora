@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 
@@ -19,6 +21,24 @@ function getGeminiClient(): GoogleGenAI {
     apiKey,
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
+}
+
+let cachedAudioAi: GoogleGenAI | null = null;
+function getAudioGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      'La variable GEMINI_API_KEY n’est pas configurée sur le serveur pour la synthèse vocale.'
+    );
+  }
+  if (!cachedAudioAi) {
+    cachedAudioAi = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return cachedAudioAi;
 }
 
 async function startServer() {
@@ -1580,6 +1600,957 @@ Règles impératives :
       console.error('subscriptions sync-check error:', err instanceof Error ? err.message : String(err));
       res.status(500).json({ error: 'Erreur lors de la vérification des abonnements.' });
     }
+  });
+
+  // Real Gemini TTS (gemini-3.8-flash-lite-tts via v1beta audioAi -> audio/wav base64)
+  app.post('/api/ai/tts', async (req, res) => {
+    try {
+      const { text = '', voice = 'Kore', style = 'Voix française claire, posée et professionnelle' } = req.body ?? {};
+      const cleanText = String(text || '').trim().slice(0, 750);
+      if (!cleanText) {
+        res.status(400).json({ error: 'Aucun texte à lire vocalement.' });
+        return;
+      }
+      const allowedVoices = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'];
+      const chosenVoice = allowedVoices.includes(String(voice)) ? String(voice) : 'Kore';
+
+      const audioAi = getAudioGeminiClient();
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: cleanText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: String(style || '').slice(0, 140),
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: 'fr-FR',
+              voice: chosenVoice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        res.status(502).json({ error: 'Aucun flux audio retourné par le moteur vocal.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        mimeType: audio.mime_type || 'audio/wav',
+        audioBase64: audio.data,
+        voice: chosenVoice,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('ai/tts error:', msg);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Supreme AI Command Center: Private Feature Catalog, Vocal Event Planner & Secret Voice Agent Orders
+  app.post('/api/ai/supreme-command', async (req, res) => {
+    try {
+      const {
+        mode = 'feature_catalog',
+        prompt = '',
+        history = [],
+        agentPersona = {},
+        platformContext = {},
+      } = req.body ?? {};
+      const cleanPrompt = String(prompt || '').trim().slice(0, 2000);
+      if (!cleanPrompt) {
+        res.status(400).json({ error: 'Veuillez saisir ou dicter une demande.' });
+        return;
+      }
+
+      const persona = (agentPersona && typeof agentPersona === 'object' ? agentPersona : {}) as Record<string, unknown>;
+      const personaName = String(persona.name || 'Zola').slice(0, 60);
+      const personaCodename = String(persona.codename || 'SENTINELLE-01').slice(0, 40);
+      const personaRole = String(
+        persona.role || 'Agent Exécutif Secret de l’administration Sonora'
+      ).slice(0, 160);
+      const personaInstructions = String(
+        persona.instructions ||
+          'Tu obéis avec précision aux instructions du fondateur, tu parles français de façon claire et directe, et tu proposes des actions réelles exécutables sur Sonora.'
+      ).slice(0, 600);
+
+      const safeHistory = Array.isArray(history)
+        ? history
+            .slice(-8)
+            .map((h: Record<string, unknown>) => `${h.role === 'user' ? 'Fondateur' : personaName}: ${String(h.content || '').slice(0, 350)}`)
+            .join('\n')
+        : '';
+
+      const modeGuide =
+        mode === 'event_planner'
+          ? `MODE : ORGANISATEUR D'ÉVÉNEMENTS & FESTIVALS.
+Conçois un événement ou festival musical concret à partir du projet vocal ou texte du fondateur. Remplis OBLIGATOIREMENT "eventPlan" avec titre, ville, pays, dateLabel, description, entryRule, prizes et checklist (3 à 6 étapes). Définit actionType="create_event" pour exécution directe dans Sonora.`
+          : mode === 'secret_agent'
+            ? `MODE : AGENT SECRET VOCAL (${personaName}, nom de code ${personaCodename}).
+Rôle : ${personaRole}.
+Consignes du fondateur : ${personaInstructions}.
+Réponds directement en français comme un bras droit exécutif vocal ultra-réactif. "voiceReply" doit être court, naturel et prêt à être lu à voix haute (2 à 3 phrases max). Si la demande implique une action concrète sur la plateforme, remplis "actionType" et "actionPayload".`
+            : `MODE : IA SUPRÊME & CATALOGUE PRIVÉ DE FONCTIONNALITÉS.
+Analyse la demande d'évolution ou de fonctionnalité de l'administrateur. Rédige une fiche structurée pour le catalogue privé (featureTitle, category, priority, executionPlan). Si l'ordre correspond à une action immédiate exécutable dans Firestore (événement, annonce, devise monétaire, agent IA, renouvellement auto, notification globale, catalogue musical), remplis aussi "actionType" et "actionPayload".`;
+
+      const ai = getGeminiClient();
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction: `Tu es le cerveau exécutif privé de Sonora (plateforme musicale).
+${modeGuide}
+
+Types d'actions exécutables directement sur Firestore ("actionType") :
+- "create_event" : créer un festival/événement officiel (eventPlan rempli).
+- "create_announcement" : publier une annonce officielle (actionPayload: { title, body }).
+- "update_currency" : changer la devise monétaire globale (actionPayload: { currencyName, currencySymbol }).
+- "create_ai_agent" : ajouter un agent IA actif au catalogue (actionPayload: { name, domain, mission }).
+- "create_catalog" : créer un catalogue musical (actionPayload: { title, description, genre }).
+- "send_global_notification" : préparer une annonce globale prioritaire (actionPayload: { title, body }).
+- "toggle_autopilot" : activer ou mettre en pause le pilote automatique (actionPayload: { enabled: boolean }).
+- "none" : si la demande est purement conceptuelle ou nécessite du code personnalisé sauvegardé dans le catalogue privé.
+
+Ne promets jamais de modifier du code serveur de façon magique si c'est hors de ces actions : propose plutôt d'enregistrer la spécification complète dans le catalogue privé et d'exécuter les actions disponibles.
+Réponds STRICTEMENT en JSON conforme au schéma.`,
+        input: `Contexte actuel de Sonora : ${JSON.stringify(platformContext).slice(0, 1200)}
+${safeHistory ? `\nHistorique récent :\n${safeHistory}\n` : ''}
+Demande du fondateur : ${cleanPrompt}`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              reply: { type: 'string' },
+              voiceReply: { type: 'string' },
+              featureTitle: { type: 'string' },
+              category: { type: 'string' },
+              priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+              executionPlan: {
+                type: 'array',
+                items: { type: 'string' },
+              },
+              actionType: {
+                type: 'string',
+                enum: [
+                  'none',
+                  'create_event',
+                  'create_announcement',
+                  'update_currency',
+                  'create_ai_agent',
+                  'create_catalog',
+                  'send_global_notification',
+                  'toggle_autopilot',
+                ],
+              },
+              actionSummary: { type: 'string' },
+              actionPayload: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  body: { type: 'string' },
+                  currencyName: { type: 'string' },
+                  currencySymbol: { type: 'string' },
+                  name: { type: 'string' },
+                  domain: { type: 'string' },
+                  mission: { type: 'string' },
+                  description: { type: 'string' },
+                  genre: { type: 'string' },
+                  enabled: { type: 'boolean' },
+                },
+              },
+              eventPlan: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  city: { type: 'string' },
+                  country: { type: 'string' },
+                  dateLabel: { type: 'string' },
+                  description: { type: 'string' },
+                  entryRule: { type: 'string' },
+                  prizes: { type: 'string' },
+                  checklist: {
+                    type: 'array',
+                    items: { type: 'string' },
+                  },
+                },
+              },
+            },
+            required: ['reply', 'voiceReply', 'featureTitle', 'category', 'priority', 'executionPlan', 'actionType'],
+          },
+        },
+      });
+
+      const raw = interaction.output_text?.trim();
+      if (!raw) {
+        res.status(502).json({ error: 'Réponse vide de l’IA Suprême.' });
+        return;
+      }
+      res.json({ ok: true, ...JSON.parse(raw) });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('ai/supreme-command error:', msg);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Payment Proof AI Pre-Verification Agent (deterministic checks + optional Gemini screenshot vision check)
+  app.post('/api/ai/verify-payment-proof', async (req, res) => {
+    try {
+      const {
+        expectedAmount = 0,
+        declaredAmount = 0,
+        currencySymbol = 'FCFA',
+        networkName = '',
+        senderPhone = '',
+        referenceCode = '',
+        duplicateRefDetected = false,
+        screenshotDataUrl = '',
+      } = req.body ?? {};
+
+      const exp = Number(expectedAmount) || 0;
+      const dec = Number(declaredAmount) || 0;
+      const checks: Array<{ label: string; ok: boolean; detail: string }> = [
+        {
+          label: 'Montant déclaré',
+          ok: exp === 0 || Math.round(dec) >= Math.round(exp),
+          detail:
+            exp === 0 || Math.round(dec) >= Math.round(exp)
+              ? `${dec} ${currencySymbol} couvre le tarif attendu (${exp} ${currencySymbol}).`
+              : `Écart détecté : ${dec} ${currencySymbol} déclaré vs ${exp} ${currencySymbol} attendu.`,
+        },
+        {
+          label: 'Numéro expéditeur',
+          ok: String(senderPhone || '').trim().length >= 6,
+          detail:
+            String(senderPhone || '').trim().length >= 6
+              ? `Numéro renseigné (${String(senderPhone).trim()}).`
+              : 'Numéro de dépôt manquant ou trop court.',
+        },
+        {
+          label: 'Référence unique',
+          ok: !duplicateRefDetected,
+          detail: duplicateRefDetected
+            ? `Attention : la référence « ${referenceCode} » existe déjà sur une autre soumission !`
+            : referenceCode
+              ? `Référence « ${referenceCode} » sans doublon détecté.`
+              : 'Aucune référence saisie (contrôle visuel recommandé).',
+        },
+        {
+          label: 'Capture de validation',
+          ok: String(screenshotDataUrl || '').startsWith('data:image/'),
+          detail: String(screenshotDataUrl || '').startsWith('data:image/')
+            ? 'Capture d’écran présente.'
+            : 'Aucune capture d’écran jointe.',
+        },
+      ];
+
+      let visualAnalysis = '';
+      if (process.env.GEMINI_API_KEY && String(screenshotDataUrl || '').startsWith('data:image/')) {
+        try {
+          const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(String(screenshotDataUrl));
+          if (match) {
+            const ai = getGeminiClient();
+            const interaction = await ai.interactions.create({
+              model: 'gemini-helium',
+              store: false,
+              system_instruction:
+                'Tu es un agent de pré-vérification des preuves de dépôt Mobile Money / bancaire pour Sonora. Décris brièvement (3 phrases max, en français) si la capture semble montrer un reçu de transfert valide, le montant visible et si tu recommandes de valider ou de vérifier manuellement. Ne prétends jamais accéder aux banques réelles.',
+              input: [
+                {
+                  type: 'image',
+                  mime_type: match[1],
+                  data: match[2],
+                },
+                {
+                  type: 'text',
+                  text: `Réseau : ${networkName}. Montant attendu : ${exp} ${currencySymbol}. Montant déclaré : ${dec} ${currencySymbol}. Expéditeur : ${senderPhone}. Référence : ${referenceCode || 'non fournie'}.`,
+                },
+              ],
+            });
+            visualAnalysis = (interaction.output_text || '').trim();
+          }
+        } catch (visionErr) {
+          console.error('verify-payment-proof vision error:', visionErr instanceof Error ? visionErr.message : String(visionErr));
+        }
+      }
+
+      const allBasicOk = checks.every((c) => c.ok);
+      res.json({
+        ok: true,
+        verdict: allBasicOk ? 'READY_TO_APPROVE' : 'NEEDS_REVIEW',
+        summary: allBasicOk
+          ? 'Pré-vérification réussie : la soumission semble complète et prête pour validation finale.'
+          : 'Des éléments nécessitent une vérification attentive avant validation.',
+        checks,
+        visualAnalysis: visualAnalysis || undefined,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('verify-payment-proof error:', msg);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // ---------- PARTIE 7 : SON-ENGINE-004 (CONTROL ENGINE & DEVELOPMENT ENGINE) ----------
+
+  const execFileAsync = promisify(execFile);
+  const REPO_ROOT = path.resolve(process.cwd());
+  const ALLOWED_DEV_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.json', '.rules', '.css', '.html', '.md']);
+  const BLOCKED_DEV_FILES = new Set(['.env', '.env.local', '.env.production', 'firebase-applet-config.json']);
+
+  function isSafeRepoPath(relPath: string): { ok: true; absPath: string; normalizedRel: string } | { ok: false; error: string } {
+    if (!relPath || typeof relPath !== 'string') {
+      return { ok: false, error: 'Chemin de fichier manquant.' };
+    }
+    const cleanRel = relPath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    if (!cleanRel || cleanRel.includes('..') || cleanRel.startsWith('.git') || cleanRel.startsWith('node_modules') || cleanRel.startsWith('dist')) {
+      return { ok: false, error: 'Chemin non autorisé.' };
+    }
+    const parts = cleanRel.split('/');
+    if (parts.some((p) => BLOCKED_DEV_FILES.has(p) || p.startsWith('.env'))) {
+      return { ok: false, error: 'Lecture des fichiers sensibles bloquée.' };
+    }
+    const ext = path.extname(cleanRel).toLowerCase();
+    if (!ALLOWED_DEV_EXT.has(ext)) {
+      return { ok: false, error: `Extension non autorisée (${ext || 'aucune'}).` };
+    }
+    const absPath = path.resolve(REPO_ROOT, cleanRel);
+    if (!absPath.startsWith(REPO_ROOT + path.sep) && absPath !== REPO_ROOT) {
+      return { ok: false, error: 'Accès hors du dépôt refusé.' };
+    }
+    return { ok: true, absPath, normalizedRel: cleanRel };
+  }
+
+  function walkRepoFiles(dirAbs: string, relBase = '', out: Array<{ path: string; size: number; lines: number; ext: string }> = []) {
+    if (out.length >= 220) return out;
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(dirAbs, { withFileTypes: true });
+    } catch {
+      return out;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (out.length >= 220) break;
+      const name = entry.name;
+      if (name === 'node_modules' || name === 'dist' || name === '.git' || name === '.aistudio' || name.startsWith('.env') || BLOCKED_DEV_FILES.has(name)) {
+        continue;
+      }
+      const nextAbs = path.join(dirAbs, name);
+      const nextRel = relBase ? `${relBase}/${name}` : name;
+      if (entry.isDirectory()) {
+        if (relBase === '' && !['src', 'public'].includes(name)) continue;
+        walkRepoFiles(nextAbs, nextRel, out);
+      } else if (entry.isFile()) {
+        const ext = path.extname(name).toLowerCase();
+        if (!ALLOWED_DEV_EXT.has(ext)) continue;
+        try {
+          const stat = fs.statSync(nextAbs);
+          let lines = 0;
+          if (stat.size <= 350000) {
+            const content = fs.readFileSync(nextAbs, 'utf8');
+            lines = content.split('\n').length;
+          }
+          out.push({ path: nextRel, size: stat.size, lines, ext });
+        } catch {
+          // ignore unreadable entry
+        }
+      }
+    }
+    return out;
+  }
+
+  app.post('/api/control-engine/validate', (req, res) => {
+    try {
+      const { draft, current } = (req.body || {}) as {
+        draft?: Record<string, unknown>;
+        current?: Record<string, unknown>;
+      };
+      if (!draft || typeof draft !== 'object') {
+        res.status(400).json({ error: 'Snapshot Control Engine manquant.' });
+        return;
+      }
+
+      const errors: string[] = [];
+      const warnings: string[] = [];
+      const hexRe = /^#[0-9a-fA-F]{3,8}$/;
+
+      const brandName = String(draft.brandName || '').trim();
+      if (!brandName || brandName.length > 40) errors.push('Le nom de marque doit contenir entre 1 et 40 caractères.');
+
+      const heroHeadline = String(draft.heroHeadline || '').trim();
+      if (!heroHeadline || heroHeadline.length > 120) errors.push('Le titre principal doit contenir entre 1 et 120 caractères.');
+
+      const currencySymbol = String(draft.currencySymbol || '').trim();
+      if (!currencySymbol || currencySymbol.length > 16) errors.push('Le symbole monétaire doit contenir entre 1 et 16 caractères.');
+
+      const minPrice = Number(draft.minTrackPrice ?? 0);
+      const maxPrice = Number(draft.maxTrackPrice ?? 0);
+      const feePct = Number(draft.processingFeePct ?? 0);
+      if (Number.isNaN(minPrice) || minPrice < 0) errors.push('Le prix minimum doit être supérieur ou égal à 0.');
+      if (Number.isNaN(maxPrice) || maxPrice < minPrice) errors.push('Le prix maximum doit être supérieur ou égal au prix minimum.');
+      if (Number.isNaN(feePct) || feePct < 0 || feePct > 30) errors.push('Les frais de traitement doivent être compris entre 0 % et 30 %.');
+
+      const colors = (draft.colors || {}) as Record<string, unknown>;
+      for (const key of ['primaryColor', 'secondaryColor', 'accentColor', 'surfaceBgColor', 'textColor']) {
+        const val = String(colors[key] || '');
+        if (!hexRe.test(val)) errors.push(`Couleur invalide pour ${key} (${val || 'vide'}). Format attendu : #RRGGBB.`);
+      }
+
+      const menus = Array.isArray(draft.menus) ? draft.menus : [];
+      if (menus.length === 0) {
+        errors.push('Au moins un élément de menu doit être défini.');
+      } else if (menus.every((m) => !(m && (m as Record<string, unknown>).enabled))) {
+        errors.push('Au moins un menu doit rester actif.');
+      }
+
+      const ds = (draft.displaySettings || {}) as Record<string, unknown>;
+      const skipSec = Number(ds.promoLaunchSkipAfterSec ?? 5);
+      const imgSec = Number(ds.promoImageDurationSec ?? 8);
+      const featuredLimit = Number(ds.homeFeaturedLimit ?? 8);
+      if (skipSec < 0 || skipSec > 30) errors.push('Le délai avant de passer la pub vidéo doit être entre 0 et 30 s.');
+      if (imgSec < 2 || imgSec > 60) errors.push('La durée d’affichage des pubs image doit être entre 2 et 60 s.');
+      if (featuredLimit < 2 || featuredLimit > 24) errors.push('Le nombre de contenus mis en avant doit être entre 2 et 24.');
+
+      const ff = (draft.featureFlags || {}) as Record<string, unknown>;
+      if (ff.promoLaunchScreenEnabled === true && ff.imageAdsEnabled === false && ff.videoAdsEnabled === false) {
+        warnings.push('L’écran de lancement publicitaire est activé mais les pubs image et vidéo sont désactivées.');
+      }
+
+      const changedSections: string[] = [];
+      if (current && typeof current === 'object') {
+        const sectionKeys: Array<{ label: string; keys: string[] }> = [
+          { label: 'Logos & Identité', keys: ['brandName', 'tagline', 'logoDataUrl', 'logoBgColor', 'logoIconColor', 'logoShape', 'logoIcon', 'heroBannerDataUrl'] },
+          { label: 'Couleurs', keys: ['colors'] },
+          { label: 'Textes', keys: ['heroKicker', 'heroHeadline', 'heroSubtitle', 'heroCtaLabel', 'supportNote'] },
+          { label: 'Menus & Catégories', keys: ['menus', 'featuredCategories'] },
+          { label: 'Tarifs & Devise', keys: ['currencyName', 'currencySymbol', 'minTrackPrice', 'maxTrackPrice', 'processingFeePct'] },
+          { label: 'Permissions', keys: ['permissions'] },
+          { label: 'Fonctionnalités', keys: ['featureFlags'] },
+          { label: 'Paramètres d’affichage', keys: ['displaySettings'] },
+        ];
+        for (const sec of sectionKeys) {
+          const changed = sec.keys.some((k) => JSON.stringify(draft[k]) !== JSON.stringify(current[k]));
+          if (changed) changedSections.push(sec.label);
+        }
+      }
+
+      res.json({
+        ok: errors.length === 0,
+        errors,
+        warnings,
+        changedSections,
+        validatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/dev-engine/repo', async (_req, res) => {
+    try {
+      const files = walkRepoFiles(REPO_ROOT);
+      const totalLines = files.reduce((acc, f) => acc + f.lines, 0);
+      const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
+
+      let pkg: { name?: string; version?: string; dependencies?: Record<string, string>; scripts?: Record<string, string> } = {};
+      try {
+        pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+      } catch {
+        pkg = {};
+      }
+
+      let gitInfo: { available: boolean; branch?: string; commits: Array<{ hash: string; date: string; message: string }> } = {
+        available: false,
+        commits: [],
+      };
+      try {
+        const [{ stdout: branchOut }, { stdout: logOut }] = await Promise.all([
+          execFileAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: REPO_ROOT, timeout: 4000 }),
+          execFileAsync('git', ['log', '-n', '8', '--pretty=format:%h|%cs|%s'], { cwd: REPO_ROOT, timeout: 4000 }),
+        ]);
+        gitInfo = {
+          available: true,
+          branch: branchOut.trim(),
+          commits: logOut
+            .trim()
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => {
+              const [hash, date, ...rest] = line.split('|');
+              return { hash: hash || '', date: date || '', message: rest.join('|') };
+            }),
+        };
+      } catch {
+        gitInfo = { available: false, commits: [] };
+      }
+
+      const architecture = [
+        { layer: 'Interface React / Vite', entry: 'src/App.tsx', role: 'Application SPA, routage interne, lecture audio/vidéo et état temps réel.' },
+        { layer: 'Modules Administrateur', entry: 'src/components/AdminConsoleView.tsx', role: 'Console privée, Control Engine, Development Engine, IA Suprême et modération.' },
+        { layer: 'Serveur Express & IA', entry: 'server.ts', role: 'Routes API sécurisées, synthèse vocale, pré-vérification paiement et inspection technique.' },
+        { layer: 'Sécurité Firestore', entry: 'firestore.rules', role: 'Contrôle d’accès RBAC, schémas de validation et journaux d’audit immuables.' },
+        { layer: 'Schéma de Données', entry: 'firebase-blueprint.json', role: 'Référentiel des entités et collections persistantes.' },
+      ];
+
+      res.json({
+        ok: true,
+        repoName: pkg.name || 'sonora',
+        version: pkg.version || '1.0.0',
+        scripts: pkg.scripts || {},
+        dependencyCount: Object.keys(pkg.dependencies || {}).length,
+        totalFiles: files.length,
+        totalLines,
+        totalBytes,
+        git: gitInfo,
+        architecture,
+        files,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/dev-engine/file', (req, res) => {
+    try {
+      const check = isSafeRepoPath(String(req.query.path || ''));
+      if (!check.ok) {
+        res.status(400).json({ error: check.error });
+        return;
+      }
+      if (!fs.existsSync(check.absPath) || !fs.statSync(check.absPath).isFile()) {
+        res.status(404).json({ error: 'Fichier introuvable.' });
+        return;
+      }
+      const stat = fs.statSync(check.absPath);
+      const raw = fs.readFileSync(check.absPath, 'utf8');
+      const lines = raw.split('\n');
+      const truncated = lines.length > 600 || raw.length > 60000;
+      const content = truncated ? lines.slice(0, 600).join('\n').slice(0, 60000) : raw;
+      res.json({
+        ok: true,
+        path: check.normalizedRel,
+        size: stat.size,
+        totalLines: lines.length,
+        truncated,
+        content,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/dev-engine/run-tests', async (_req, res) => {
+    const checks: Array<{ name: string; command: string; cmd: string; args: string[] }> = [
+      {
+        name: 'Vérification TypeScript (tsc)',
+        command: 'npx tsc --noEmit',
+        cmd: 'npx',
+        args: ['tsc', '--noEmit'],
+      },
+      {
+        name: 'Audit ESLint Règles Firestore',
+        command: 'npx eslint firestore.rules',
+        cmd: 'npx',
+        args: ['eslint', 'firestore.rules'],
+      },
+    ];
+
+    const results: Array<{
+      name: string;
+      command: string;
+      passed: boolean;
+      exitCode: number;
+      durationMs: number;
+      outputPreview: string;
+    }> = [];
+
+    for (const check of checks) {
+      const started = Date.now();
+      try {
+        const { stdout, stderr } = await execFileAsync(check.cmd, check.args, {
+          cwd: REPO_ROOT,
+          timeout: 45000,
+          maxBuffer: 1024 * 1024,
+        });
+        const combined = [stdout, stderr].filter(Boolean).join('\n').trim();
+        results.push({
+          name: check.name,
+          command: check.command,
+          passed: true,
+          exitCode: 0,
+          durationMs: Date.now() - started,
+          outputPreview: (combined || 'Aucun problème détecté.').slice(0, 1200),
+        });
+      } catch (err: unknown) {
+        const e = err as { code?: number; stdout?: string; stderr?: string; message?: string };
+        const combined = [e.stdout, e.stderr, e.message].filter(Boolean).join('\n').trim();
+        results.push({
+          name: check.name,
+          command: check.command,
+          passed: false,
+          exitCode: typeof e.code === 'number' ? e.code : 1,
+          durationMs: Date.now() - started,
+          outputPreview: (combined || 'Erreur inconnue').slice(0, 1200),
+        });
+      }
+    }
+
+    const passed = results.every((r) => r.passed);
+    res.json({
+      ok: true,
+      passed,
+      checkedAt: new Date().toISOString(),
+      results,
+    });
+  });
+
+  app.post('/api/dev-engine/analyze-change', async (req, res) => {
+    try {
+      const { title, reason, moduleName, affectedFiles = [] } = (req.body || {}) as {
+        title?: string;
+        reason?: string;
+        moduleName?: string;
+        affectedFiles?: string[];
+      };
+      if (!title || !reason) {
+        res.status(400).json({ error: 'Le titre et la raison de la modification sont requis.' });
+        return;
+      }
+
+      const validFiles: string[] = [];
+      const snippets: string[] = [];
+      for (const rel of (Array.isArray(affectedFiles) ? affectedFiles : []).slice(0, 6)) {
+        const check = isSafeRepoPath(String(rel || ''));
+        if (check.ok && fs.existsSync(check.absPath)) {
+          validFiles.push(check.normalizedRel);
+          const content = fs.readFileSync(check.absPath, 'utf8');
+          const firstLines = content.split('\n').slice(0, 40).join('\n').slice(0, 1200);
+          snippets.push(`### ${check.normalizedRel}\n${firstLines}`);
+        }
+      }
+
+      if (process.env.GEMINI_API_KEY) {
+        try {
+          const ai = getGeminiClient();
+          const prompt = `Tu es l'architecte technique du SONORA_DEVELOPMENT_ENGINE.
+Analyse cette demande de modification technique en français et retourne UNIQUEMENT un JSON valide :
+Titre : ${title}
+Module : ${moduleName || 'Core'}
+Raison : ${reason}
+Fichiers existants concernés : ${validFiles.join(', ') || 'À déterminer'}
+Extraits réels :
+${snippets.join('\n\n') || '(aucun fichier lu)'}
+
+Format JSON strict :
+{
+  "riskLevel": "low" | "medium" | "high" | "critical",
+  "patchSummary": "résumé clair et concis du patch envisagé",
+  "patchDiff": "diff unifié indicatif prêt pour revue (lignes ---, +++, @@, -, +)",
+  "identifiedRisks": ["risque 1", "risque 2"],
+  "rollbackPlan": "procédure exacte de retour arrière",
+  "recommendedFiles": ["chemin/relatif.ts"]
+}`;
+          const interaction = await ai.interactions.create({
+            model: 'gemini-helium',
+            input: prompt,
+            response_format: {
+              type: 'object',
+              properties: {
+                riskLevel: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+                patchSummary: { type: 'string' },
+                patchDiff: { type: 'string' },
+                identifiedRisks: { type: 'array', items: { type: 'string' } },
+                rollbackPlan: { type: 'string' },
+                recommendedFiles: { type: 'array', items: { type: 'string' } },
+              },
+              required: ['riskLevel', 'patchSummary', 'patchDiff', 'identifiedRisks', 'rollbackPlan', 'recommendedFiles'],
+            },
+          });
+          const text = interaction.output_text?.trim() || '';
+          if (text) {
+            const parsed = JSON.parse(text);
+            res.json({
+              ok: true,
+              mode: 'gemini',
+              ...parsed,
+              recommendedFiles: Array.isArray(parsed.recommendedFiles) && parsed.recommendedFiles.length > 0
+                ? parsed.recommendedFiles
+                : validFiles,
+            });
+            return;
+          }
+        } catch (aiErr) {
+          console.warn('dev-engine analyze gemini fallback:', aiErr instanceof Error ? aiErr.message : String(aiErr));
+        }
+      }
+
+      const fallbackFiles = validFiles.length > 0 ? validFiles : ['src/App.tsx'];
+      res.json({
+        ok: true,
+        mode: 'deterministic',
+        riskLevel: fallbackFiles.some((f) => f.includes('firestore.rules') || f === 'server.ts') ? 'high' : 'medium',
+        patchSummary: `Analyse statique préparée pour « ${title} » (${fallbackFiles.length} fichier(s) inspecté(s)).`,
+        patchDiff: [
+          `--- a/${fallbackFiles[0]}`,
+          `+++ b/${fallbackFiles[0]}`,
+          `@@ Demande : ${title} @@`,
+          `- // Comportement actuel (${moduleName || 'Core'})`,
+          `+ // Proposition : ${reason.slice(0, 180)}`,
+        ].join('\n'),
+        identifiedRisks: [
+          'Vérifier la compatibilité TypeScript (tsc --noEmit) avant toute publication.',
+          ...(fallbackFiles.some((f) => f.includes('firestore.rules'))
+            ? ['Modification des règles de sécurité Firestore : audit ESLint et test d’autorisations obligatoires.']
+            : []),
+          'Aucune modification du dépôt réel n’est appliquée sans approbation explicite du fondateur.',
+        ],
+        rollbackPlan: 'Revenir au dernier commit git validé ou restaurer la version précédente depuis SONORA_RELEASE_MANAGER.',
+        recommendedFiles: fallbackFiles,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/ai/orchestrate-sectors', async (req, res) => {
+    try {
+      const {
+        command,
+        agents = [],
+        platformContext = {},
+      } = (req.body || {}) as {
+        command?: string;
+        agents?: Array<{ id: string; name: string; domain: string; roleTitle?: string }>;
+        platformContext?: Record<string, unknown>;
+      };
+      const cleanCmd = String(command || '').trim();
+      if (!cleanCmd) {
+        res.status(400).json({ error: 'Instruction vide.' });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      const agentSummary = agents.length
+        ? agents.map((a) => `- ${a.name} (id:${a.id}, secteur:${a.domain}) : ${a.roleTitle || 'Agent opérationnel'}`).join('\n')
+        : '- Aucun agent actif enregistré.';
+
+      const prompt = `Tu es l'Agent Suprême Orchestrateur de SONORA. Tu raisonnes et dialogues avec le fondateur avec l'intelligence d'un assistant de niveau supérieur (style Claude / Gemini / ChatGPT), en français naturel, précis et exécutif.
+Tu CONTRÔLES tous les agents classés par secteur/catégorie. Chaque agent concerné doit te répondre explicitement avec sa proposition et l'action qu'il prépare.
+Si le fondateur crée ou mentionne un NOUVEAU secteur/catégorie (par ex. "nouveau secteur", "catégorie", "pôle", "cinéma", "billetterie", "merch", "podcasts", etc.), tu DOIS créer au moins un agent dédié dans "newAgentsToSpawn" pour ce secteur !
+Tu peux aussi exécuter des ordres directs sur le système de paiement (ex. changer currencyName, currencySymbol, ou workflowMode entre "manual_deposit" et "hybrid_fast"), créer une annonce, créer un événement, créer un catalogue ou activer/désactiver le pilote automatique.
+
+État actuel de Sonora :
+${JSON.stringify(platformContext)}
+
+Agents actifs par secteur :
+${agentSummary}
+
+Ordre du fondateur :
+"""${cleanCmd}"""
+
+Retourne UNIQUEMENT un JSON valide correspondant au schéma.`;
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        response_format: {
+          type: 'object',
+          properties: {
+            supremeReply: { type: 'string' },
+            voiceReply: { type: 'string' },
+            sectorResponses: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  agentId: { type: 'string' },
+                  agentName: { type: 'string' },
+                  sector: { type: 'string' },
+                  reply: { type: 'string' },
+                  proposedAction: { type: 'string' },
+                },
+                required: ['agentId', 'agentName', 'sector', 'reply', 'proposedAction'],
+              },
+            },
+            newAgentsToSpawn: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  domain: { type: 'string' },
+                  roleTitle: { type: 'string' },
+                  mission: { type: 'string' },
+                },
+                required: ['name', 'domain', 'roleTitle', 'mission'],
+              },
+            },
+            directActionType: {
+              type: 'string',
+              enum: [
+                'none',
+                'update_currency',
+                'update_payment_workflow',
+                'create_announcement',
+                'create_event',
+                'create_catalog',
+                'toggle_autopilot',
+              ],
+            },
+            directActionPayload: {
+              type: 'object',
+              properties: {
+                currencyName: { type: 'string' },
+                currencySymbol: { type: 'string' },
+                workflowMode: { type: 'string' },
+                supportNote: { type: 'string' },
+                title: { type: 'string' },
+                body: { type: 'string' },
+                description: { type: 'string' },
+                genre: { type: 'string' },
+                enabled: { type: 'boolean' },
+              },
+            },
+          },
+          required: ['supremeReply', 'voiceReply', 'sectorResponses', 'newAgentsToSpawn', 'directActionType'],
+        },
+      });
+
+      const raw = interaction.output_text?.trim() || '';
+      if (!raw) throw new Error('Réponse vide du modèle orchestrateur.');
+      const parsed = JSON.parse(raw);
+      res.json({ ok: true, ...parsed });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('orchestrate-sectors error:', msg);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Smart Order Interpreter: understands vague/misspelled French text or voice transcripts, corrects vocabulary, and structures executable Sonora orders
+  app.post('/api/ai/interpret-order', async (req, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        res.status(503).json({ error: 'Clé Gemini manquante sur le serveur (Settings > Secrets).' });
+        return;
+      }
+      const rawText = String(req.body?.prompt || '').trim().slice(0, 1500);
+      if (!rawText) {
+        res.status(400).json({ error: 'Demande vide.' });
+        return;
+      }
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'Tu es l’interpréteur intelligent et correcteur de commandes de la plateforme musicale SONORA. ' +
+          'L’administrateur peut parler ou écrire avec des mots vagues, abréviations ou fautes d’orthographe en français ' +
+          '(ex: "le argent fait un classement de meilleur ami artistique de mali", "cree un catalog ia en haut couleur vert"). ' +
+          'Tu dois : 1) corriger proprement l’orthographe et la grammaire (correctedText), ' +
+          '2) lister brièvement les corrections faites (correctionsApplied), ' +
+          '3) choisir l’action exécutable la plus adaptée : ' +
+          'create_ranking (classement/top par pays ou thème), create_ai_category (catégorie/catalogue dédié aux chansons IA), ' +
+          'create_top_catalog (catalogue libre coloré épinglé en haut), create_event (événement/festival/anniversaire/concours), ' +
+          'create_announcement (annonce officielle), create_trophy_brief (modèle de trophée personnalisé), ou none. ' +
+          '4) remplir un payload concret prêt à être exécuté en un clic sur Sonora.',
+        input: rawText,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              correctedText: { type: 'string' },
+              correctionsApplied: { type: 'array', items: { type: 'string' } },
+              summary: { type: 'string' },
+              actionType: {
+                type: 'string',
+                enum: [
+                  'create_ranking',
+                  'create_ai_category',
+                  'create_top_catalog',
+                  'create_event',
+                  'create_announcement',
+                  'create_trophy_brief',
+                  'none',
+                ],
+              },
+              confidence: { type: 'number' },
+              payload: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  country: { type: 'string' },
+                  category: { type: 'string' },
+                  colorHex: { type: 'string' },
+                  pinToTop: { type: 'boolean' },
+                  isAiCategory: { type: 'boolean' },
+                  body: { type: 'string' },
+                  dateLabel: { type: 'string' },
+                  prizes: { type: 'string' },
+                  recipientName: { type: 'string' },
+                },
+              },
+            },
+            required: ['correctedText', 'correctionsApplied', 'summary', 'actionType', 'confidence', 'payload'],
+          },
+        },
+      });
+      const raw = interaction.output_text?.trim() || '';
+      if (!raw) throw new Error('Réponse vide du correcteur IA.');
+      const parsed = JSON.parse(raw);
+      res.json({ ok: true, ...parsed });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('interpret-order error:', msg);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Real backend health & readiness report for SONORA_UI_QUALITY_ENGINE (never exposes secrets)
+  app.get('/api/system/quality-check', (_req, res) => {
+    const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+    res.json({
+      ok: true,
+      serverTime: new Date().toISOString(),
+      environment: isProd ? 'production' : 'development',
+      geminiConfigured: hasGemini,
+      servicesCount: 17,
+      routes: {
+        health: true,
+        orchestrateSectors: hasGemini,
+        interpretOrder: hasGemini,
+        controlEngineValidate: true,
+        devEngineRepo: true,
+        devEngineRunTests: true,
+        ttsVoice: hasGemini,
+      },
+      externalInfraNotes: {
+        mediaStorage: 'Firestore (métadonnées/petits aperçus) + IndexedDB local (fichiers audio/vidéo volumineux). Stockage cloud externe (ex: Firebase Storage / S3) requis pour un hébergement média global massif.',
+        liveBroadcast: 'Studio scénario/chat/modération actif en temps réel. Un serveur média dédié (LiveKit / Mux / Agora) est requis pour la diffusion vidéo simultanée haute capacité.',
+        paidApisNotice: 'Aucune API payante tierce n’est rendue obligatoire sans validation préalable du fondateur.',
+      },
+    });
   });
 
   if (!isProd) {

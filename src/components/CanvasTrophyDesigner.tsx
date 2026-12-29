@@ -146,6 +146,11 @@ interface CanvasTrophyDesignerProps {
     ceremonyId?: string;
     customImageDataUrl?: string;
     catalogCardDataUrl?: string;
+    sponsorName?: string;
+    sponsorLogoDataUrl?: string;
+    deliveryStatus?: 'pending' | 'verified' | 'delivered';
+    verifiedByAgent?: string;
+    publicShowcase?: boolean;
   }) => Promise<void>;
 }
 
@@ -169,6 +174,9 @@ export const CanvasTrophyDesigner: React.FC<CanvasTrophyDesignerProps> = ({
   const [ceremonyId, setCeremonyId] = useState('');
   const [iconStyle, setIconStyle] = useState<TrophyTemplate['iconStyle']>('trophy');
   const [customImageDataUrl, setCustomImageDataUrl] = useState<string>('');
+  const [sponsorName, setSponsorName] = useState('');
+  const [sponsorLogoDataUrl, setSponsorLogoDataUrl] = useState<string>('');
+  const [verifiedByAgent, setVerifiedByAgent] = useState('Agent Récompenses Sonora');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -299,8 +307,11 @@ export const CanvasTrophyDesigner: React.FC<CanvasTrophyDesignerProps> = ({
 
     ctx.fillStyle = `${activeTheme.text}88`;
     ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Vitrine officielle du profil créateur · Validé par Sonora', W / 2, 854);
-  }, [activeTheme, category, customImageDataUrl, editionDate, iconStyle, reason, recipient, rewardLabel, trophyName]);
+    const sponsorLine = sponsorName.trim()
+      ? `Sponsor officiel : ${sponsorName.trim()}  ·  Vitrine publique vérifiée`
+      : 'Vitrine officielle du profil créateur · Réception vérifiée';
+    ctx.fillText(sponsorLine.slice(0, 72), W / 2, 854);
+  }, [activeTheme, category, customImageDataUrl, editionDate, iconStyle, reason, recipient, rewardLabel, sponsorName, trophyName]);
 
   useEffect(() => {
     if (!customImageDataUrl) {
@@ -334,6 +345,18 @@ export const CanvasTrophyDesigner: React.FC<CanvasTrophyDesignerProps> = ({
       setStatusMsg('Image du trophée importée et optimisée.');
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de l’import de l’image.');
+    }
+  };
+
+  const handleImportSponsorLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageToDataUrl(file, 160, 0.72, 65000);
+      setSponsorLogoDataUrl(compressed);
+      setStatusMsg('Logo sponsor importé et prêt pour la carte trophée.');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Impossible d’importer le logo sponsor.');
     }
   };
 
@@ -422,9 +445,14 @@ export const CanvasTrophyDesigner: React.FC<CanvasTrophyDesignerProps> = ({
         ceremonyId: ceremonyId || undefined,
         customImageDataUrl: customImageDataUrl || undefined,
         catalogCardDataUrl: cardDataUrl,
+        sponsorName: sponsorName.trim() || undefined,
+        sponsorLogoDataUrl: sponsorLogoDataUrl || undefined,
+        deliveryStatus: 'verified',
+        verifiedByAgent: verifiedByAgent.trim() || 'Agent Récompenses Sonora',
+        publicShowcase: true,
       });
       setStatusMsg(
-        `Carte catalogue & trophée ajoutés directement à la vitrine de profil de ${recipient.displayName} (aucun message privé envoyé).`
+        `Carte catalogue & trophée vérifiés envoyés directement sur le profil public de ${recipient.displayName} (sans fil de discussion public).`
       );
     } finally {
       setBusy(false);
@@ -623,6 +651,57 @@ export const CanvasTrophyDesigner: React.FC<CanvasTrophyDesignerProps> = ({
               Retirer l’image importée et revenir à l’icône géométrique
             </button>
           )}
+
+          {/* Espace Sponsoring & Vérification d’envoi */}
+          <div className="rounded-xl border border-purple-500/30 bg-purple-950/20 p-3 space-y-2.5">
+            <p className="text-[11px] font-bold text-purple-200 uppercase tracking-wider">
+              Espace Sponsoring & Vérification d’envoi
+            </p>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="space-y-1 block">
+                <span className="text-zinc-400 font-semibold">Nom du sponsor (optionnel)</span>
+                <input
+                  type="text"
+                  value={sponsorName}
+                  onChange={(e) => setSponsorName(e.target.value)}
+                  placeholder="Ex. Sonora Partner Music"
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-white"
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-zinc-400 font-semibold">Agent vérificateur de réception</span>
+                <input
+                  type="text"
+                  value={verifiedByAgent}
+                  onChange={(e) => setVerifiedByAgent(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-white"
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-950 border border-dashed border-purple-400/50 hover:border-purple-300 text-purple-200 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{sponsorLogoDataUrl ? 'Changer le logo sponsor' : 'Importer logo sponsor'}</span>
+                <input type="file" accept="image/*" onChange={handleImportSponsorLogo} className="hidden" />
+              </label>
+              {sponsorLogoDataUrl && (
+                <div className="flex items-center gap-2">
+                  <img
+                    src={sponsorLogoDataUrl}
+                    alt="Sponsor"
+                    className="w-7 h-7 rounded object-cover border border-purple-400/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSponsorLogoDataUrl('')}
+                    className="text-[11px] text-rose-300 hover:underline cursor-pointer"
+                  >
+                    Retirer
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="flex flex-wrap gap-2 pt-2">
             <button

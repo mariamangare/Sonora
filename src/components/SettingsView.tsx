@@ -3,8 +3,10 @@ import {
   BadgeCheck,
   BarChart3,
   Bell,
+  Camera,
   Check,
   ChevronRight,
+  Clock,
   Crown,
   Download,
   Globe,
@@ -29,7 +31,14 @@ import {
   User,
   Wifi,
 } from 'lucide-react';
-import { AccountType, CreatorTrophyAward, UserProfile } from '../types';
+import {
+  AccountType,
+  ArtistMessagingSettings,
+  CreatorTrophyAward,
+  UserProfile,
+} from '../types';
+import { compressImageToDataUrl } from '../utils/mediaStorage';
+import { PWAInstallButton } from './PWAInstallButton';
 
 type SettingsTab = 'profile' | 'audio' | 'prefs' | 'account';
 
@@ -41,6 +50,12 @@ interface SettingsViewProps {
   publishedCount?: number;
   downloadedCount?: number;
   myTrophies?: CreatorTrophyAward[];
+  artistMessagingSettings?: ArtistMessagingSettings | null;
+  onSaveArtistMessagingSettings?: (
+    acceptFrom: ArtistMessagingSettings['acceptFrom'],
+    autoReply: string
+  ) => Promise<void>;
+  onUpdateProfilePhoto?: (photoDataUrl: string) => Promise<void>;
   onOpenAuth: () => void;
   onSignOut: () => void;
   onOpenStudio?: () => void;
@@ -97,6 +112,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   publishedCount = 0,
   downloadedCount = 0,
   myTrophies = [],
+  artistMessagingSettings = null,
+  onSaveArtistMessagingSettings,
+  onUpdateProfilePhoto,
   onOpenAuth,
   onSignOut,
   onOpenStudio,
@@ -124,7 +142,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [language, setLanguage] = useState(userProfile?.language || 'Français');
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [infoModal, setInfoModal] = useState<'about' | 'help' | 'terms' | null>(null);
+  const [msgAcceptFrom, setMsgAcceptFrom] = useState<ArtistMessagingSettings['acceptFrom']>(
+    artistMessagingSettings?.acceptFrom || 'everyone'
+  );
+  const [msgAutoReply, setMsgAutoReply] = useState(artistMessagingSettings?.autoReply || '');
+  const [savingMsgPrefs, setSavingMsgPrefs] = useState(false);
 
   useEffect(() => {
     setDisplayName(userProfile?.displayName || '');
@@ -141,6 +165,82 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAudioQuality(userProfile?.audioQualityPref || 'Haute qualité');
     setLanguage(userProfile?.language || 'Français');
   }, [userProfile]);
+
+  useEffect(() => {
+    setMsgAcceptFrom(artistMessagingSettings?.acceptFrom || 'everyone');
+    setMsgAutoReply(artistMessagingSettings?.autoReply || '');
+  }, [artistMessagingSettings]);
+
+  const photoUpdatedMs = (() => {
+    const raw = userProfile?.photoUpdatedAt;
+    if (!raw) return 0;
+    if (typeof raw === 'object' && raw && 'toMillis' in raw) {
+      return (raw as { toMillis: () => number }).toMillis();
+    }
+    if (typeof raw === 'string') {
+      const parsed = Date.parse(raw);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
+  })();
+
+  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+  const remainingPhotoLockMs = !isAdmin && photoUpdatedMs > 0
+    ? Math.max(0, photoUpdatedMs + SEVEN_DAYS_MS - Date.now())
+    : 0;
+  const isPhotoLocked = remainingPhotoLockMs > 0;
+  const remainingDays = Math.ceil(remainingPhotoLockMs / (24 * 60 * 60 * 1000));
+  const currentAvatarUrl = userProfile?.photoDataUrl || userProfile?.photoURL || '';
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!userProfile) {
+      onOpenAuth();
+      return;
+    }
+    if (isPhotoLocked) {
+      onNotify(
+        `Vous pourrez changer votre photo de profil à nouveau dans ${remainingDays} jour${remainingDays > 1 ? 's' : ''}.`
+      );
+      return;
+    }
+    if (!onUpdateProfilePhoto) {
+      onNotify('La mise à jour de photo est temporairement indisponible.');
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const compressed = await compressImageToDataUrl(file, 420, 0.78);
+      if (compressed.length > 215000) {
+        throw new Error('Image trop lourde après compression. Essayez une photo plus légère.');
+      }
+      await onUpdateProfilePhoto(compressed);
+      onNotify(
+        isAdmin
+          ? 'Photo de profil mise à jour.'
+          : 'Photo de profil mise à jour ! Prochain changement possible dans 7 jours.'
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Impossible de mettre à jour votre photo de profil.'
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleSaveMsgPrivacy = async () => {
+    if (!onSaveArtistMessagingSettings) return;
+    setSavingMsgPrefs(true);
+    try {
+      await onSaveArtistMessagingSettings(msgAcceptFrom, msgAutoReply.trim().slice(0, 300));
+      onNotify('Préférences de messagerie enregistrées.');
+    } finally {
+      setSavingMsgPrefs(false);
+    }
+  };
 
   const handleDetectLocation = () => {
     try {
@@ -242,12 +342,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-[#8B2DF5]/20 blur-3xl" />
 
         <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6">
-          {/* Circular Spotify Profile Avatar */}
+          {/* Circular Spotify Profile Avatar with Upload & 7-Day Cooldown */}
           <div className="relative shrink-0">
-            {userProfile?.photoURL ? (
+            {currentAvatarUrl ? (
               <img
-                src={userProfile.photoURL}
-                alt={userProfile.displayName}
+                src={currentAvatarUrl}
+                alt={userProfile?.displayName || 'Profil'}
                 className="w-28 h-28 md:w-36 md:h-36 rounded-full object-cover shadow-2xl ring-4 ring-white/10"
               />
             ) : (
@@ -256,6 +356,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {userProfile ? initials : <User className="w-14 h-14 text-white" />}
                 </span>
               </div>
+            )}
+            {userProfile && (
+              <label
+                title={
+                  isPhotoLocked
+                    ? `Disponible dans ${remainingDays} jour${remainingDays > 1 ? 's' : ''}`
+                    : 'Changer ma photo de profil'
+                }
+                className={`absolute bottom-1 left-1 w-9 h-9 rounded-full flex items-center justify-center ring-2 ring-[#0B0816] transition-transform ${
+                  isPhotoLocked || uploadingPhoto
+                    ? 'bg-zinc-700 text-zinc-400 cursor-not-allowed'
+                    : 'bg-[#1DB954] hover:bg-[#1ed760] text-black cursor-pointer hover:scale-105'
+                }`}
+              >
+                {isPhotoLocked ? <Clock className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isPhotoLocked || uploadingPhoto}
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
+              </label>
             )}
             {userProfile?.artistVerified && (
               <span
@@ -428,10 +551,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <Trophy className="w-6 h-6 text-[#FFB800]" />
                   </div>
                 )}
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1 flex-1">
                   <p className="text-xs font-extrabold text-white truncate">{aw.trophyName}</p>
                   <p className="text-[10px] text-amber-200/90 truncate">{aw.category}</p>
-                  <p className="text-[10px] text-zinc-400 line-clamp-1">{aw.reason}</p>
+                  <p className="text-[10px] text-zinc-400 line-clamp-2">{aw.reason}</p>
+                  {aw.sponsorName && (
+                    <div className="flex items-center gap-1.5 pt-0.5 text-[10px] text-purple-200/90">
+                      {aw.sponsorLogoDataUrl && (
+                        <img
+                          src={aw.sponsorLogoDataUrl}
+                          alt={aw.sponsorName}
+                          className="w-4 h-4 rounded object-cover"
+                        />
+                      )}
+                      <span className="truncate">Sponsor : {aw.sponsorName}</span>
+                    </div>
+                  )}
+                  {aw.deliveryStatus === 'verified' && (
+                    <p className="text-[10px] text-emerald-300 font-semibold inline-flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Réception vérifiée
+                    </p>
+                  )}
                 </div>
               </div>
             ))}
@@ -512,6 +652,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <MapPin className="w-3.5 h-3.5 text-[#1DB954]" />
                   Détecter ma ville
                 </button>
+              </div>
+
+              {/* Dedicated Profile Photo Upload & 7-Day Cooldown Card */}
+              <div className="rounded-2xl bg-[#0B0816] border border-[#2C2050] p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  {currentAvatarUrl ? (
+                    <img
+                      src={currentAvatarUrl}
+                      alt={userProfile.displayName}
+                      className="w-12 h-12 rounded-full object-cover border border-white/15 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-[#1DB954]/20 border border-[#1DB954]/40 flex items-center justify-center shrink-0">
+                      <Camera className="w-5 h-5 text-[#1DB954]" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white">Photo de profil</p>
+                    <p className="text-[11px] text-zinc-400">
+                      {isPhotoLocked
+                        ? `Modification verrouillée : prochain changement dans ${remainingDays} jour${remainingDays > 1 ? 's' : ''} (règle des 7 jours).`
+                        : isAdmin
+                          ? 'Vous pouvez mettre à jour votre photo à tout moment.'
+                          : 'Après un changement, votre photo reste verrouillée pendant 7 jours.'}
+                    </p>
+                  </div>
+                </div>
+                <label
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+                    isPhotoLocked || uploadingPhoto
+                      ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                      : 'bg-[#1DB954] hover:bg-[#1ed760] text-black cursor-pointer'
+                  }`}
+                >
+                  {isPhotoLocked ? <Clock className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
+                  {uploadingPhoto
+                    ? 'Importation…'
+                    : isPhotoLocked
+                      ? `Disponible dans ${remainingDays}j`
+                      : 'Changer la photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={isPhotoLocked || uploadingPhoto}
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                  />
+                </label>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
@@ -806,6 +994,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <option value="English">English</option>
             </select>
           </div>
+
+          {userProfile && onSaveArtistMessagingSettings && (
+            <div className="p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <MessageSquare className="w-5 h-5 text-[#1DB954] mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-bold text-white">Confidentialité de ma messagerie</p>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Choisissez qui peut vous envoyer un message privé et configurez une réponse automatique optionnelle.
+                  </p>
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'everyone', label: 'Tout le monde', desc: 'Tous les membres connectés' },
+                    { id: 'followers', label: 'Mes abonnés', desc: 'Uniquement ceux qui vous suivent' },
+                    { id: 'none', label: 'Personne', desc: 'Messages privés désactivés' },
+                  ] as { id: ArtistMessagingSettings['acceptFrom']; label: string; desc: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMsgAcceptFrom(opt.id)}
+                    className={`text-left rounded-2xl p-3 border cursor-pointer transition-all ${
+                      msgAcceptFrom === opt.id
+                        ? 'bg-[#1DB954]/15 border-[#1DB954] text-white'
+                        : 'bg-[#0B0816] border-[#2C2050] text-zinc-300 hover:border-purple-400/50'
+                    }`}
+                  >
+                    <p className="text-xs font-bold">{opt.label}</p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-300 block">
+                  Réponse automatique (optionnel)
+                </label>
+                <input
+                  value={msgAutoReply}
+                  onChange={(e) => setMsgAutoReply(e.target.value)}
+                  maxLength={300}
+                  placeholder="Ex. Merci pour votre message ! Mon équipe vous répondra bientôt."
+                  className="w-full bg-[#0B0816] border border-[#2C2050] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#1DB954]"
+                />
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingMsgPrefs}
+                  onClick={handleSaveMsgPrivacy}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#1DB954] hover:bg-[#1ed760] text-black text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingMsgPrefs ? 'Enregistrement…' : 'Enregistrer ma messagerie'}
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -835,6 +1083,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
           )}
+
+          <div className="rounded-3xl bg-[#130E24] border border-[#1DB954]/35 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-extrabold text-white flex items-center gap-2">
+                <Download className="w-4 h-4 text-[#1DB954]" />
+                Télécharger & installer l’application Sonora
+              </p>
+              <p className="text-xs text-zinc-400">
+                Installez Sonora sur votre téléphone Android, iPhone/iPad ou ordinateur pour un accès direct et une écoute hors connexion.
+              </p>
+            </div>
+            <PWAInstallButton />
+          </div>
 
           <div className="rounded-3xl bg-[#130E24] border border-[#241B40] divide-y divide-[#241B40] overflow-hidden">
             {onOpenMessages && (

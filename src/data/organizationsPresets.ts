@@ -32,8 +32,12 @@ export const RECORD_TYPE_LABELS: Record<RecordType, string> = {
 };
 
 export const SUPPORT_CATEGORY_LABELS: Record<SupportTicketCategory, string> = {
+  general: 'Questions générales',
   technical: 'Assistance technique',
   claim: 'Réclamation',
+  content_report: 'Signalement de contenu',
+  account: 'Problème lié au compte',
+  assistance: 'Demande d’assistance',
   moderation_appeal: 'Contestation de modération',
   subscription: 'Problème d’abonnement',
   payment: 'Problème de paiement',
